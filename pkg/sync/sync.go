@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/AkashRajpurohit/git-sync/pkg/config"
-	"github.com/AkashRajpurohit/git-sync/pkg/issues"
 	"github.com/AkashRajpurohit/git-sync/pkg/logger"
 	"github.com/AkashRajpurohit/git-sync/pkg/token"
 )
@@ -323,22 +322,4 @@ func SyncWiki(repoOwner, repoName string, config config.Config) {
 		logger.Info("Updated wiki: ", repoFullName)
 		recordSuccess(Wikis)
 	}
-}
-
-func SyncIssues(repoOwner, repoName string, allIssues []issues.Issue, cfg config.Config) {
-	repoFullName := fmt.Sprintf("%s/%s", repoOwner, repoName)
-	logger.Info("Syncing issues for: ", repoFullName)
-
-	err := Retry(cfg, func() error {
-		return issues.WriteIssues(cfg.BackupDir, repoOwner, repoName, allIssues)
-	}, fmt.Sprintf("sync issues %s", repoFullName))
-
-	if err != nil {
-		logger.Errorf("Failed to sync issues for %s: %v", repoFullName, err)
-		RecordFailure(Issues, repoFullName, err)
-		return
-	}
-
-	logger.Infof("Synced %d issues for %s", len(allIssues), repoFullName)
-	recordSuccess(Issues)
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/AkashRajpurohit/git-sync/pkg/helpers"
 	"github.com/AkashRajpurohit/git-sync/pkg/issues"
 	"github.com/AkashRajpurohit/git-sync/pkg/logger"
+	"github.com/AkashRajpurohit/git-sync/pkg/releases"
 	gitSync "github.com/AkashRajpurohit/git-sync/pkg/sync"
 	"github.com/AkashRajpurohit/git-sync/pkg/token"
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -54,14 +55,19 @@ func (c *GitlabClient) Sync(cfg config.Config) error {
 			gitSync.SyncWiki(project.Namespace.FullPath, project.Path, cfg)
 		}
 		if cfg.IncludeIssues && project.IssuesEnabled {
-			since, hasPrevSync := issues.ReadLastSyncTime(cfg.BackupDir, project.Namespace.FullPath, project.Path)
-			allIssues, err := c.fetchIssues(project.ID, since, hasPrevSync)
-			if err != nil {
-				logger.Errorf("Failed to fetch issues for %s/%s: %v", project.Namespace.FullPath, project.Path, err)
-				gitSync.RecordFailure(gitSync.Issues, fmt.Sprintf("%s/%s", project.Namespace.FullPath, project.Path), err)
-			} else {
-				gitSync.SyncIssues(project.Namespace.FullPath, project.Path, allIssues, cfg)
-			}
+			gitSync.SyncIssues(project.Namespace.FullPath, project.Path, cfg, func(since time.Time, incremental bool) ([]issues.Issue, error) {
+				return c.fetchIssues(project.ID, since, incremental)
+			})
+		}
+		if cfg.IncludePullRequests && project.MergeRequestsAccessLevel != gl.DisabledAccessControl {
+			gitSync.SyncPullRequests(project.Namespace.FullPath, project.Path, cfg, func(since time.Time, incremental bool) ([]issues.PullRequest, error) {
+				return c.fetchMergeRequests(project.ID, since, incremental)
+			})
+		}
+		if cfg.IncludeReleases && project.ReleasesAccessLevel != gl.DisabledAccessControl {
+			gitSync.SyncReleases(project.Namespace.FullPath, project.Path, cfg, func() ([]releases.Release, error) {
+				return c.fetchReleases(project.ID)
+			}, nil)
 		}
 	})
 

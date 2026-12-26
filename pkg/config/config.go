@@ -52,29 +52,32 @@ type TelemetryConfig struct {
 }
 
 type Config struct {
-	Username      string             `mapstructure:"username"`
-	Email         string             `mapstructure:"email"`
-	Token         string             `mapstructure:"token"`  // Deprecated: Use Tokens instead
-	Tokens        []string           `mapstructure:"tokens"` // New field for multiple tokens
-	Platform      string             `mapstructure:"platform"`
-	Server        Server             `mapstructure:"server"`
-	IncludeRepos  []string           `mapstructure:"include_repos"`
-	ExcludeRepos  []string           `mapstructure:"exclude_repos"`
-	IncludeOrgs   []string           `mapstructure:"include_orgs"`
-	ExcludeOrgs   []string           `mapstructure:"exclude_orgs"`
-	IncludeForks  bool               `mapstructure:"include_forks"`
-	IncludeWiki   bool               `mapstructure:"include_wiki"`
-	IncludeIssues bool               `mapstructure:"include_issues"`
-	IncludeLFS    bool               `mapstructure:"include_lfs"`
-	BackupDir     string             `mapstructure:"backup_dir"`
-	Workspace     string             `mapstructure:"workspace"`
-	Cron          string             `mapstructure:"cron"`
-	CloneType     string             `mapstructure:"clone_type"`
-	RawGitURLs    []string           `mapstructure:"raw_git_urls"`
-	Concurrency   int                `mapstructure:"concurrency"`
-	Retry         RetryConfig        `mapstructure:"retry"`
-	Notification  NotificationConfig `mapstructure:"notification"`
-	Telemetry     TelemetryConfig    `mapstructure:"telemetry"`
+	Username             string             `mapstructure:"username"`
+	Email                string             `mapstructure:"email"`
+	Token                string             `mapstructure:"token"`  // Deprecated: Use Tokens instead
+	Tokens               []string           `mapstructure:"tokens"` // New field for multiple tokens
+	Platform             string             `mapstructure:"platform"`
+	Server               Server             `mapstructure:"server"`
+	IncludeRepos         []string           `mapstructure:"include_repos"`
+	ExcludeRepos         []string           `mapstructure:"exclude_repos"`
+	IncludeOrgs          []string           `mapstructure:"include_orgs"`
+	ExcludeOrgs          []string           `mapstructure:"exclude_orgs"`
+	IncludeForks         bool               `mapstructure:"include_forks"`
+	IncludeWiki          bool               `mapstructure:"include_wiki"`
+	IncludeIssues        bool               `mapstructure:"include_issues"`
+	IncludeLFS           bool               `mapstructure:"include_lfs"`
+	IncludePullRequests  bool               `mapstructure:"include_pull_requests"`
+	IncludeReleases      bool               `mapstructure:"include_releases"`
+	IncludeReleaseAssets bool               `mapstructure:"include_release_assets"`
+	BackupDir            string             `mapstructure:"backup_dir"`
+	Workspace            string             `mapstructure:"workspace"`
+	Cron                 string             `mapstructure:"cron"`
+	CloneType            string             `mapstructure:"clone_type"`
+	RawGitURLs           []string           `mapstructure:"raw_git_urls"`
+	Concurrency          int                `mapstructure:"concurrency"`
+	Retry                RetryConfig        `mapstructure:"retry"`
+	Notification         NotificationConfig `mapstructure:"notification"`
+	Telemetry            TelemetryConfig    `mapstructure:"telemetry"`
 
 	RewriteProtection RewriteProtectionConfig `mapstructure:"rewrite_protection"`
 }
@@ -168,6 +171,9 @@ func SaveConfig(config Config, cfgFile string) error {
 	viper.Set("include_wiki", config.IncludeWiki)
 	viper.Set("include_issues", config.IncludeIssues)
 	viper.Set("include_lfs", config.IncludeLFS)
+	viper.Set("include_pull_requests", config.IncludePullRequests)
+	viper.Set("include_releases", config.IncludeReleases)
+	viper.Set("include_release_assets", config.IncludeReleaseAssets)
 	viper.Set("backup_dir", config.BackupDir)
 	viper.Set("platform", config.Platform)
 	viper.Set("server", config.Server)
@@ -193,20 +199,23 @@ func GetInitialConfig() Config {
 			Domain:   "github.com",
 			Protocol: "https",
 		},
-		IncludeRepos:  []string{},
-		ExcludeRepos:  []string{},
-		IncludeOrgs:   []string{},
-		ExcludeOrgs:   []string{},
-		IncludeForks:  false,
-		IncludeWiki:   true,
-		IncludeIssues: false,
-		IncludeLFS:    false,
-		Workspace:     "",
-		Cron:          "",
-		BackupDir:     GetBackupDir(""),
-		CloneType:     "bare",
-		RawGitURLs:    []string{},
-		Concurrency:   5,
+		IncludeRepos:         []string{},
+		ExcludeRepos:         []string{},
+		IncludeOrgs:          []string{},
+		ExcludeOrgs:          []string{},
+		IncludeForks:         false,
+		IncludeWiki:          true,
+		IncludeIssues:        false,
+		IncludeLFS:           false,
+		IncludePullRequests:  false,
+		IncludeReleases:      false,
+		IncludeReleaseAssets: false,
+		Workspace:            "",
+		Cron:                 "",
+		BackupDir:            GetBackupDir(""),
+		CloneType:            "bare",
+		RawGitURLs:           []string{},
+		Concurrency:          5,
 		Retry: RetryConfig{
 			Count: 3,
 			Delay: 5,

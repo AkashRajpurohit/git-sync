@@ -3,11 +3,14 @@ package forgejo
 import (
 	"fmt"
 	"net/http"
+	"time"
 
 	fg "codeberg.org/mvdkleijn/forgejo-sdk/forgejo/v4"
 	"github.com/AkashRajpurohit/git-sync/pkg/config"
 	"github.com/AkashRajpurohit/git-sync/pkg/helpers"
+	"github.com/AkashRajpurohit/git-sync/pkg/issues"
 	"github.com/AkashRajpurohit/git-sync/pkg/logger"
+	"github.com/AkashRajpurohit/git-sync/pkg/releases"
 	gitSync "github.com/AkashRajpurohit/git-sync/pkg/sync"
 	"github.com/AkashRajpurohit/git-sync/pkg/token"
 )
@@ -51,6 +54,21 @@ func (c *ForgejoClient) Sync(cfg config.Config) error {
 		gitSync.CloneOrUpdateRepo(repo.Owner.UserName, repo.Name, cfg)
 		if cfg.IncludeWiki && repo.HasWiki {
 			gitSync.SyncWiki(repo.Owner.UserName, repo.Name, cfg)
+		}
+		if cfg.IncludeIssues && repo.HasIssues {
+			gitSync.SyncIssues(repo.Owner.UserName, repo.Name, cfg, func(since time.Time, incremental bool) ([]issues.Issue, error) {
+				return c.fetchIssues(repo.Owner.UserName, repo.Name, since, incremental)
+			})
+		}
+		if cfg.IncludePullRequests && repo.HasPullRequests {
+			gitSync.SyncPullRequests(repo.Owner.UserName, repo.Name, cfg, func(since time.Time, incremental bool) ([]issues.PullRequest, error) {
+				return c.fetchPullRequests(repo.Owner.UserName, repo.Name, since, incremental)
+			})
+		}
+		if cfg.IncludeReleases && repo.HasReleases {
+			gitSync.SyncReleases(repo.Owner.UserName, repo.Name, cfg, func() ([]releases.Release, error) {
+				return c.fetchReleases(repo.Owner.UserName, repo.Name)
+			}, c.downloadAsset)
 		}
 	})
 

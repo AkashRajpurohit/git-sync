@@ -11,6 +11,7 @@ import (
 	"github.com/AkashRajpurohit/git-sync/pkg/helpers"
 	"github.com/AkashRajpurohit/git-sync/pkg/issues"
 	"github.com/AkashRajpurohit/git-sync/pkg/logger"
+	"github.com/AkashRajpurohit/git-sync/pkg/releases"
 	gitSync "github.com/AkashRajpurohit/git-sync/pkg/sync"
 	"github.com/AkashRajpurohit/git-sync/pkg/token"
 	gh "github.com/google/go-github/v94/github"
@@ -60,14 +61,19 @@ func (c *GitHubClient) Sync(cfg config.Config) error {
 			gitSync.SyncWiki(owner, repoName, cfg)
 		}
 		if cfg.IncludeIssues && repo.GetHasIssues() {
-			since, hasPrevSync := issues.ReadLastSyncTime(cfg.BackupDir, owner, repoName)
-			allIssues, err := c.fetchIssues(owner, repoName, since, hasPrevSync)
-			if err != nil {
-				logger.Errorf("Failed to fetch issues for %s/%s: %v", owner, repoName, err)
-				gitSync.RecordFailure(gitSync.Issues, fmt.Sprintf("%s/%s", owner, repoName), err)
-			} else {
-				gitSync.SyncIssues(owner, repoName, allIssues, cfg)
-			}
+			gitSync.SyncIssues(owner, repoName, cfg, func(since time.Time, incremental bool) ([]issues.Issue, error) {
+				return c.fetchIssues(owner, repoName, since, incremental)
+			})
+		}
+		if cfg.IncludePullRequests {
+			gitSync.SyncPullRequests(owner, repoName, cfg, func(since time.Time, incremental bool) ([]issues.PullRequest, error) {
+				return c.fetchPullRequests(owner, repoName, since, incremental)
+			})
+		}
+		if cfg.IncludeReleases {
+			gitSync.SyncReleases(owner, repoName, cfg, func() ([]releases.Release, error) {
+				return c.fetchReleases(owner, repoName)
+			}, c.assetDownloader(owner, repoName))
 		}
 	})
 

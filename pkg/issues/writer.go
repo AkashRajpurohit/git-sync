@@ -10,19 +10,31 @@ import (
 	"time"
 )
 
+const timeLayout = "2006-01-02 15:04:05 UTC"
+
+type item interface {
+	indexEntry() IndexEntry
+	markdown() string
+}
+
+func (issue Issue) indexEntry() IndexEntry {
+	return IndexEntry{Number: issue.Number, Title: issue.Title, State: issue.State, UpdatedAt: issue.UpdatedAt}
+}
+
+func (issue Issue) markdown() string {
+	return issue.render(nil)
+}
+
+func issuesDir(backupDir, owner, repo string) string {
+	return filepath.Join(backupDir, owner, repo, "issues")
+}
+
 func ReadLastSyncTime(backupDir, owner, repo string) (time.Time, bool) {
-	indexPath := filepath.Join(backupDir, owner, repo, "issues", "index.json")
+	return lastSyncTime(issuesDir(backupDir, owner, repo))
+}
 
-	data, err := os.ReadFile(indexPath)
-	if err != nil {
-		return time.Time{}, false
-	}
-
-	var entries []IndexEntry
-	if err := json.Unmarshal(data, &entries); err != nil {
-		return time.Time{}, false
-	}
-
+func lastSyncTime(baseDir string) (time.Time, bool) {
+	entries := readExistingIndex(baseDir)
 	if len(entries) == 0 {
 		return time.Time{}, false
 	}
@@ -38,7 +50,10 @@ func ReadLastSyncTime(backupDir, owner, repo string) (time.Time, bool) {
 }
 
 func WriteIssues(backupDir, owner, repo string, newIssues []Issue) error {
-	baseDir := filepath.Join(backupDir, owner, repo, "issues")
+	return writeItems(issuesDir(backupDir, owner, repo), "issue", newIssues)
+}
+
+func writeItems[T item](baseDir, noun string, items []T) error {
 	jsonDir := filepath.Join(baseDir, "json")
 	mdDir := filepath.Join(baseDir, "md")
 
@@ -49,20 +64,16 @@ func WriteIssues(backupDir, owner, repo string, newIssues []Issue) error {
 		return fmt.Errorf("failed to create md directory: %w", err)
 	}
 
-	updatedEntries := make(map[int]IndexEntry, len(newIssues))
-	for _, issue := range newIssues {
-		if err := writeJSON(jsonDir, issue); err != nil {
-			return fmt.Errorf("failed to write JSON for issue #%d: %w", issue.Number, err)
+	updatedEntries := make(map[int]IndexEntry, len(items))
+	for _, current := range items {
+		entry := current.indexEntry()
+		if err := writeJSON(jsonDir, current); err != nil {
+			return fmt.Errorf("failed to write JSON for %s #%d: %w", noun, entry.Number, err)
 		}
-		if err := writeMarkdown(mdDir, issue); err != nil {
-			return fmt.Errorf("failed to write markdown for issue #%d: %w", issue.Number, err)
+		if err := writeMarkdown(mdDir, current); err != nil {
+			return fmt.Errorf("failed to write markdown for %s #%d: %w", noun, entry.Number, err)
 		}
-		updatedEntries[issue.Number] = IndexEntry{
-			Number:    issue.Number,
-			Title:     issue.Title,
-			State:     issue.State,
-			UpdatedAt: issue.UpdatedAt,
-		}
+		updatedEntries[entry.Number] = entry
 	}
 
 	existingIndex := readExistingIndex(baseDir)
@@ -100,15 +111,19 @@ func readExistingIndex(baseDir string) []IndexEntry {
 	return entries
 }
 
-func writeJSON(dir string, issue Issue) error {
-	data, err := json.MarshalIndent(issue, "", "  ")
+func writeJSON(dir string, current item) error {
+	data, err := json.MarshalIndent(current, "", "  ")
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, fmt.Sprintf("%d.json", issue.Number)), data, 0644)
+	return os.WriteFile(filepath.Join(dir, fmt.Sprintf("%d.json", current.indexEntry().Number)), data, 0644)
 }
 
-func writeMarkdown(dir string, issue Issue) error {
+func writeMarkdown(dir string, current item) error {
+	return os.WriteFile(filepath.Join(dir, fmt.Sprintf("%d.md", current.indexEntry().Number)), []byte(current.markdown()), 0644)
+}
+
+func (issue Issue) render(details []string) string {
 	var sb strings.Builder
 
 	sb.WriteString(fmt.Sprintf("# #%d: %s\n\n", issue.Number, issue.Title))
@@ -127,10 +142,13 @@ func writeMarkdown(dir string, issue Issue) error {
 	if issue.Milestone != "" {
 		sb.WriteString(fmt.Sprintf("- **Milestone:** %s\n", issue.Milestone))
 	}
-	sb.WriteString(fmt.Sprintf("- **Created:** %s\n", issue.CreatedAt.Format("2006-01-02 15:04:05 UTC")))
-	sb.WriteString(fmt.Sprintf("- **Updated:** %s\n", issue.UpdatedAt.Format("2006-01-02 15:04:05 UTC")))
+	sb.WriteString(fmt.Sprintf("- **Created:** %s\n", issue.CreatedAt.Format(timeLayout)))
+	sb.WriteString(fmt.Sprintf("- **Updated:** %s\n", issue.UpdatedAt.Format(timeLayout)))
 	if issue.ClosedAt != nil {
-		sb.WriteString(fmt.Sprintf("- **Closed:** %s\n", issue.ClosedAt.Format("2006-01-02 15:04:05 UTC")))
+		sb.WriteString(fmt.Sprintf("- **Closed:** %s\n", issue.ClosedAt.Format(timeLayout)))
+	}
+	for _, detail := range details {
+		sb.WriteString(detail + "\n")
 	}
 	if issue.URL != "" {
 		sb.WriteString(fmt.Sprintf("- **URL:** %s\n", issue.URL))
@@ -141,13 +159,13 @@ func writeMarkdown(dir string, issue Issue) error {
 	if len(issue.Comments) > 0 {
 		sb.WriteString("\n---\n\n## Comments\n")
 		for _, comment := range issue.Comments {
-			sb.WriteString(fmt.Sprintf("\n### %s commented on %s\n\n", comment.Author.Login, comment.CreatedAt.Format("2006-01-02 15:04:05 UTC")))
+			sb.WriteString(fmt.Sprintf("\n### %s commented on %s\n\n", comment.Author.Login, comment.CreatedAt.Format(timeLayout)))
 			sb.WriteString(comment.Body)
 			sb.WriteString("\n")
 		}
 	}
 
-	return os.WriteFile(filepath.Join(dir, fmt.Sprintf("%d.md", issue.Number)), []byte(sb.String()), 0644)
+	return sb.String()
 }
 
 func writeIndex(dir string, index []IndexEntry) error {
