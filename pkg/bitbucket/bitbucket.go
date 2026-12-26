@@ -102,7 +102,7 @@ func (c *BitbucketClient) getRepos(cfg config.Config) ([]*bb.Repository, error) 
 
 		allRepos = append(allRepos, reposToInclude...)
 
-		if repos.Size < repos.Pagelen {
+		if len(repos.Items) == 0 || repos.Page*repos.Pagelen >= repos.Size {
 			break
 		}
 
