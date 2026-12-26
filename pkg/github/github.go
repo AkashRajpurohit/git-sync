@@ -243,7 +243,7 @@ func (c *GitHubClient) fetchAllComments(ctx context.Context, owner, repo string)
 		return nil, err
 	}
 	opt := &gh.IssueListCommentsOptions{
-		Sort:        gh.Ptr("updated"),
+		Sort:        gh.Ptr("created"),
 		Direction:   gh.Ptr("asc"),
 		ListOptions: gh.ListOptions{PerPage: 100},
 	}
