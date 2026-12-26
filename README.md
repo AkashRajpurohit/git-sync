@@ -61,9 +61,9 @@ We have a thorough guide on how to set up and get started with `git-sync` in our
 
 If you found the project helpful, consider giving it a star ⭐️. If you would like to support the project in other ways, you can [buy me a coffee](https://ko-fi.com/akashrajpurohit) or [sponsor me on GitHub](https://github.com/sponsors/AkashRajpurohit).
 
-Check out my product [CatchIntent](https://catchintent.com/?ref=git-sync), helping you turn social conversations into qualified leads.
+Check out my product [Hydrafetch](https://hydrafetch.com/?ref=git-sync), clean web data for developers and agents.
 
-<a href="https://catchintent.com/?ref=git-sync"><img src="./assets/catchintent-banner.png" alt="CatchIntent" width="100%" /></a>
+<a href="https://hydrafetch.com/?ref=git-sync"><img src="./assets/hydrafetch-banner.png" alt="Hydrafetch: clean web data for developers and agents" width="100%" /></a>
 
 ## 🐛 Bugs or Requests
 
