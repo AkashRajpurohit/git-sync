@@ -25,7 +25,7 @@ func (c *BitbucketClient) GetTokenManager() *token.Manager {
 	return c.tokenManager
 }
 
-func (c *BitbucketClient) createClient() *bb.Client {
+func (c *BitbucketClient) createClient() (*bb.Client, error) {
 	return bb.NewBasicAuth(c.username, c.tokenManager.GetNextToken())
 }
 
@@ -49,7 +49,10 @@ func (c *BitbucketClient) Sync(cfg config.Config) error {
 }
 
 func (c *BitbucketClient) getRepos(cfg config.Config) ([]*bb.Repository, error) {
-	client := c.createClient()
+	client, err := c.createClient()
+	if err != nil {
+		return nil, err
+	}
 	opt := &bb.RepositoriesOptions{
 		Owner: cfg.Workspace,
 		Page:  &[]int{1}[0],
@@ -60,7 +63,10 @@ func (c *BitbucketClient) getRepos(cfg config.Config) ([]*bb.Repository, error) 
 		repos, err := client.Repositories.ListForAccount(opt)
 		if err != nil {
 			logger.Debugf("Error with current token, trying next token: %v", err)
-			client = c.createClient()
+			client, err = c.createClient()
+			if err != nil {
+				return nil, err
+			}
 			continue
 		}
 

@@ -10,7 +10,7 @@ import (
 	"github.com/AkashRajpurohit/git-sync/pkg/logger"
 	gitSync "github.com/AkashRajpurohit/git-sync/pkg/sync"
 	"github.com/AkashRajpurohit/git-sync/pkg/token"
-	gl "github.com/xanzy/go-gitlab"
+	gl "gitlab.com/gitlab-org/api/client-go/v3"
 )
 
 type GitlabClient struct {
@@ -158,7 +158,7 @@ func (c *GitlabClient) getProjects(cfg config.Config) ([]*gl.Project, error) {
 	return projectsToInclude, nil
 }
 
-func (c *GitlabClient) fetchIssues(projectID int, since time.Time, incremental bool) ([]issues.Issue, error) {
+func (c *GitlabClient) fetchIssues(projectID int64, since time.Time, incremental bool) ([]issues.Issue, error) {
 	client, err := c.createClient()
 	if err != nil {
 		return nil, err
@@ -210,7 +210,7 @@ func (c *GitlabClient) fetchIssues(projectID int, since time.Time, incremental b
 	return allIssues, nil
 }
 
-func fetchIssueNotes(client *gl.Client, projectID, issueIID int) ([]issues.Comment, error) {
+func fetchIssueNotes(client *gl.Client, projectID, issueIID int64) ([]issues.Comment, error) {
 	opt := &gl.ListIssueNotesOptions{
 		ListOptions: gl.ListOptions{
 			PerPage: 100,
@@ -229,7 +229,7 @@ func fetchIssueNotes(client *gl.Client, projectID, issueIID int) ([]issues.Comme
 				continue
 			}
 			allComments = append(allComments, issues.Comment{
-				ID:        int64(note.ID),
+				ID:        note.ID,
 				Body:      note.Body,
 				Author:    issues.User{Login: note.Author.Username, URL: note.Author.WebURL},
 				URL:       "",
@@ -249,7 +249,7 @@ func fetchIssueNotes(client *gl.Client, projectID, issueIID int) ([]issues.Comme
 
 func convertGitLabIssue(glIssue *gl.Issue) issues.Issue {
 	issue := issues.Issue{
-		Number:    glIssue.IID,
+		Number:    int(glIssue.IID),
 		Title:     glIssue.Title,
 		Body:      glIssue.Description,
 		State:     glIssue.State,

@@ -13,8 +13,7 @@ import (
 	"github.com/AkashRajpurohit/git-sync/pkg/logger"
 	gitSync "github.com/AkashRajpurohit/git-sync/pkg/sync"
 	"github.com/AkashRajpurohit/git-sync/pkg/token"
-	gh "github.com/google/go-github/v82/github"
-	"golang.org/x/oauth2"
+	gh "github.com/google/go-github/v94/github"
 )
 
 type GitHubClient struct {
@@ -31,13 +30,8 @@ func (c *GitHubClient) GetTokenManager() *token.Manager {
 	return c.tokenManager
 }
 
-func (c *GitHubClient) createClient() *gh.Client {
-	ctx := context.Background()
-	ts := oauth2.StaticTokenSource(
-		&oauth2.Token{AccessToken: c.tokenManager.GetNextToken()},
-	)
-	tc := oauth2.NewClient(ctx, ts)
-	return gh.NewClient(tc)
+func (c *GitHubClient) createClient() (*gh.Client, error) {
+	return gh.NewClient(gh.WithAuthToken(c.tokenManager.GetNextToken()))
 }
 
 func (c *GitHubClient) Sync(cfg config.Config) error {
@@ -73,7 +67,10 @@ func (c *GitHubClient) Sync(cfg config.Config) error {
 func (c *GitHubClient) getRepos(cfg config.Config) ([]*gh.Repository, error) {
 	logger.Debug("Fetching list of repositories ⏳")
 	ctx := context.Background()
-	client := c.createClient()
+	client, err := c.createClient()
+	if err != nil {
+		return nil, err
+	}
 	opt := &gh.RepositoryListByAuthenticatedUserOptions{
 		ListOptions: gh.ListOptions{PerPage: 100},
 	}
@@ -83,7 +80,10 @@ func (c *GitHubClient) getRepos(cfg config.Config) ([]*gh.Repository, error) {
 		repos, resp, err := client.Repositories.ListByAuthenticatedUser(ctx, opt)
 		if err != nil {
 			logger.Debugf("Error with current token, trying next token: %v", err)
-			client = c.createClient()
+			client, err = c.createClient()
+			if err != nil {
+				return nil, err
+			}
 			continue
 		}
 
@@ -149,7 +149,10 @@ func (c *GitHubClient) getRepos(cfg config.Config) ([]*gh.Repository, error) {
 func (c *GitHubClient) fetchIssues(owner, repo string, since time.Time, incremental bool) ([]issues.Issue, error) {
 	repoFullName := fmt.Sprintf("%s/%s", owner, repo)
 	ctx := context.Background()
-	client := c.createClient()
+	client, err := c.createClient()
+	if err != nil {
+		return nil, err
+	}
 
 	opt := &gh.IssueListByRepoOptions{
 		State:       "all",
@@ -221,7 +224,10 @@ func (c *GitHubClient) fetchIssues(owner, repo string, since time.Time, incremen
 // fetchAllComments bulk-fetches all comments for the repo (issue number 0)
 // instead of making a separate API call per issue.
 func (c *GitHubClient) fetchAllComments(ctx context.Context, owner, repo string) (map[int][]issues.Comment, error) {
-	client := c.createClient()
+	client, err := c.createClient()
+	if err != nil {
+		return nil, err
+	}
 	opt := &gh.IssueListCommentsOptions{
 		Sort:        gh.Ptr("updated"),
 		Direction:   gh.Ptr("asc"),

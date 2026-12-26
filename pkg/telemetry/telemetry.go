@@ -1,6 +1,7 @@
 package telemetry
 
 import (
+	"net/http"
 	"os"
 	"path/filepath"
 	"sync"
@@ -8,17 +9,20 @@ import (
 	"github.com/AkashRajpurohit/git-sync/pkg/config"
 	"github.com/AkashRajpurohit/git-sync/pkg/logger"
 	"github.com/google/uuid"
-	"github.com/posthog/posthog-go"
+	"github.com/posthog/posthog-go/v2"
 )
 
 const posthogAPIKey = "phc_IUI4rNyfkWwpSNPvWyrO0bOQkI0byAGyDQRKIQMGc7w"
 
 var (
-	client   posthog.Client
-	deviceID string
-	disabled bool
-	once     sync.Once
+	client    posthog.Client
+	deviceID  string
+	disabled  bool
+	once      sync.Once
+	transport http.RoundTripper
 )
+
+var sdkSystemProperties = []string{"$os", "$os_version", "$os_distro", "$go_version"}
 
 func Init(cfg config.TelemetryConfig) {
 	once.Do(func() {
@@ -37,7 +41,10 @@ func Init(cfg config.TelemetryConfig) {
 		deviceID = id
 
 		c, err := posthog.NewWithConfig(posthogAPIKey, posthog.Config{
-			Endpoint: "https://us.i.posthog.com",
+			Endpoint:   "https://us.i.posthog.com",
+			Transport:  transport,
+			IsServer:   posthog.Ptr(false),
+			BeforeSend: dropSDKSystemProperties,
 		})
 		if err != nil {
 			logger.Debug("Failed to create PostHog client, disabling telemetry: ", err)
@@ -65,6 +72,19 @@ func CaptureEvent(event string, properties map[string]interface{}) {
 		Event:      event,
 		Properties: props,
 	})
+}
+
+func dropSDKSystemProperties(msg posthog.Message) posthog.Message {
+	capture, ok := msg.(posthog.Capture)
+	if !ok {
+		return msg
+	}
+
+	for _, key := range sdkSystemProperties {
+		delete(capture.Properties, key)
+	}
+
+	return capture
 }
 
 func Close() {

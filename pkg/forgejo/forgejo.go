@@ -3,7 +3,7 @@ package forgejo
 import (
 	"fmt"
 
-	fg "codeberg.org/mvdkleijn/forgejo-sdk/forgejo"
+	fg "codeberg.org/mvdkleijn/forgejo-sdk/forgejo/v4"
 	"github.com/AkashRajpurohit/git-sync/pkg/config"
 	"github.com/AkashRajpurohit/git-sync/pkg/helpers"
 	"github.com/AkashRajpurohit/git-sync/pkg/logger"
