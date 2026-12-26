@@ -32,7 +32,11 @@ func (c *GitHubClient) GetTokenManager() *token.Manager {
 }
 
 func (c *GitHubClient) createClient() (*gh.Client, error) {
-	options := []gh.ClientOptionsFunc{gh.WithAuthToken(c.tokenManager.GetNextToken())}
+	return c.newClient(gh.WithTimeout(helpers.APITimeout))
+}
+
+func (c *GitHubClient) newClient(options ...gh.ClientOptionsFunc) (*gh.Client, error) {
+	options = append(options, gh.WithAuthToken(c.tokenManager.GetNextToken()))
 	if c.apiURL != "" {
 		options = append(options, gh.WithURLs(&c.apiURL, nil))
 	}

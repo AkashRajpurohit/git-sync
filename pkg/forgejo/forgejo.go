@@ -2,6 +2,7 @@ package forgejo
 
 import (
 	"fmt"
+	"net/http"
 
 	fg "codeberg.org/mvdkleijn/forgejo-sdk/forgejo/v4"
 	"github.com/AkashRajpurohit/git-sync/pkg/config"
@@ -30,6 +31,7 @@ func (c *ForgejoClient) GetTokenManager() *token.Manager {
 func (c *ForgejoClient) createClient() (*fg.Client, error) {
 	client, err := fg.NewClient(
 		fmt.Sprintf("%s://%s", c.serverConfig.Protocol, c.serverConfig.Domain),
+		fg.SetHTTPClient(&http.Client{Timeout: helpers.APITimeout}),
 		fg.SetToken(c.tokenManager.GetNextToken()))
 	if err != nil {
 		return nil, err

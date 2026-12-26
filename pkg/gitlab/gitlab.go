@@ -2,6 +2,7 @@ package gitlab
 
 import (
 	"fmt"
+	"net/http"
 	"time"
 
 	"github.com/AkashRajpurohit/git-sync/pkg/config"
@@ -31,7 +32,8 @@ func (c *GitlabClient) GetTokenManager() *token.Manager {
 
 func (c *GitlabClient) createClient() (*gl.Client, error) {
 	baseURL := fmt.Sprintf("%s://%s/api/v4", c.serverConfig.Protocol, c.serverConfig.Domain)
-	client, err := gl.NewClient(c.tokenManager.GetNextToken(), gl.WithBaseURL(baseURL))
+	client, err := gl.NewClient(c.tokenManager.GetNextToken(), gl.WithBaseURL(baseURL),
+		gl.WithHTTPClient(&http.Client{Timeout: helpers.APITimeout}))
 	if err != nil {
 		return nil, err
 	}

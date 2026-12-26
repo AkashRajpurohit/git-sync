@@ -28,11 +28,18 @@ func (c *BitbucketClient) GetTokenManager() *token.Manager {
 }
 
 func (c *BitbucketClient) createClient() (*bb.Client, error) {
+	connect, login := bb.NewBasicAuth, c.username
 	if c.email != "" {
-		return bb.NewAPITokenAuth(c.email, c.tokenManager.GetNextToken())
+		connect, login = bb.NewAPITokenAuth, c.email
 	}
 
-	return bb.NewBasicAuth(c.username, c.tokenManager.GetNextToken())
+	client, err := connect(login, c.tokenManager.GetNextToken())
+	if err != nil {
+		return nil, err
+	}
+	client.HttpClient.Timeout = helpers.APITimeout
+
+	return client, nil
 }
 
 func (c *BitbucketClient) Sync(cfg config.Config) error {
