@@ -116,12 +116,6 @@ func SyncWiki(repoOwner, repoName string, config config.Config) {
 	repoWikiURL := platformRepoURL(config, repoFullName, ".wiki.git")
 	repoWikiPath := filepath.Join(getBaseDirectoryPath(repoOwner, repoName, config), repoName+".wiki.git")
 
-	// Special handling for bitbucket since it does not follow the traditional pattern for wiki repos
-	// @see here: https://support.atlassian.com/bitbucket-cloud/docs/clone-a-wiki/
-	if config.Platform == "bitbucket" {
-		repoWikiURL = platformRepoURL(config, repoFullName, ".git/wiki")
-	}
-
 	if _, err := os.Stat(repoWikiPath); os.IsNotExist(err) {
 		logger.Info("Cloning wiki: ", repoFullName)
 		wikiNotFound := false

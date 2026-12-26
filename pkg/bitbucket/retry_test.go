@@ -39,7 +39,7 @@ func TestGetReposGivesUpAfterTheConfiguredAttempts(t *testing.T) {
 	requests := newRejectingBitbucket(t, "good")
 
 	cfg := config.Config{Workspace: "acme", Retry: config.RetryConfig{Count: 2}}
-	_, err := NewBitbucketClient(testUsername, []string{"bad"}).getRepos(cfg)
+	_, err := NewBitbucketClient(testUsername, "", []string{"bad"}).getRepos(cfg)
 	if err == nil {
 		t.Fatal("getRepos returned no error for a token the API rejects")
 	}
@@ -51,7 +51,7 @@ func TestGetReposGivesUpAfterTheConfiguredAttempts(t *testing.T) {
 func TestGetReposMovesOnToTheNextToken(t *testing.T) {
 	requests := newRejectingBitbucket(t, "good")
 
-	repos, err := NewBitbucketClient(testUsername, []string{"bad", "good"}).getRepos(config.Config{Workspace: "acme"})
+	repos, err := NewBitbucketClient(testUsername, "", []string{"bad", "good"}).getRepos(config.Config{Workspace: "acme"})
 	if err != nil {
 		t.Fatalf("getRepos returned an error: %v", err)
 	}

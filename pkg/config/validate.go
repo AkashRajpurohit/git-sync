@@ -70,7 +70,7 @@ func ValidateConfig(cfg Config) error {
 	// If there are no raw git URLs, validate platform-specific configuration
 	if len(cfg.RawGitURLs) == 0 {
 		// Username is required for platform-specific sync
-		if cfg.Username == "" {
+		if !cfg.HasPlatformLogin() {
 			return fmt.Errorf("username cannot be empty when no raw git URLs are provided")
 		}
 

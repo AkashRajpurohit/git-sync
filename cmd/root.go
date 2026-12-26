@@ -94,14 +94,14 @@ var rootCmd = &cobra.Command{
 		var hasRawURLs bool = len(cfg.RawGitURLs) > 0
 
 		// Only initialize platform client if raw URLs are not provided or if both are needed
-		if !hasRawURLs || (cfg.Username != "" && len(cfg.Tokens) > 0) {
+		if !hasRawURLs || (cfg.HasPlatformLogin() && len(cfg.Tokens) > 0) {
 			switch cfg.Platform {
 			case "github":
 				platformClient = github.NewGitHubClient(cfg.Tokens)
 			case "gitlab":
 				platformClient = gitlab.NewGitlabClient(cfg.Server, cfg.Tokens)
 			case "bitbucket":
-				platformClient = bitbucket.NewBitbucketClient(cfg.Username, cfg.Tokens)
+				platformClient = bitbucket.NewBitbucketClient(cfg.Username, cfg.Email, cfg.Tokens)
 			case "forgejo", "gitea":
 				// Forgejo and Gitea have same API, so we can use the same client
 				platformClient = forgejo.NewForgejoClient(cfg.Server, cfg.Tokens)

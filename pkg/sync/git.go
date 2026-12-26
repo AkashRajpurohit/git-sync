@@ -20,10 +20,17 @@ type gitAuth struct {
 	token    string
 }
 
+const bitbucketAPITokenUsername = "x-bitbucket-api-token-auth"
+
 func platformAuth(cfg config.Config) *gitAuth {
+	username := cfg.Username
+	if cfg.Platform == "bitbucket" && cfg.Email != "" {
+		username = bitbucketAPITokenUsername
+	}
+
 	return &gitAuth{
 		server:   fmt.Sprintf("%s://%s", cfg.Server.Protocol, cfg.Server.Domain),
-		username: cfg.Username,
+		username: username,
 		token:    tokenManager.GetNextToken(),
 	}
 }

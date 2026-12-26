@@ -100,7 +100,7 @@ func repoNames(t *testing.T, cfg config.Config) []string {
 	t.Helper()
 
 	cfg.Workspace = "acme"
-	repos, err := NewBitbucketClient(testUsername, []string{testToken}).getRepos(cfg)
+	repos, err := NewBitbucketClient(testUsername, "", []string{testToken}).getRepos(cfg)
 	if err != nil {
 		t.Fatalf("getRepos returned an error: %v", err)
 	}
@@ -131,6 +131,20 @@ func TestGetReposListsTheWorkspace(t *testing.T) {
 	assertEqual(t, "workspaces requested", fake.workspaces, []string{"acme"})
 	assertEqual(t, "pages requested", fake.pages, []string{"1"})
 	assertEqual(t, "logins", fake.logins, []string{testUsername + ":" + testToken})
+}
+
+func TestGetReposSignsInWithTheEmailForAnAPIToken(t *testing.T) {
+	fake := newFakeBitbucket(t, workspaceRepos)
+
+	client := NewBitbucketClient(testUsername, "akash@example.com", []string{testToken})
+	if _, err := client.getRepos(config.Config{Workspace: "acme"}); err != nil {
+		t.Fatalf("getRepos returned an error: %v", err)
+	}
+
+	fake.mu.Lock()
+	defer fake.mu.Unlock()
+
+	assertEqual(t, "logins", fake.logins, []string{"akash@example.com:" + testToken})
 }
 
 func TestGetReposReadsEveryPageOnce(t *testing.T) {

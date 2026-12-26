@@ -143,6 +143,31 @@ func TestPlatformRepoURLCarriesNoCredentials(t *testing.T) {
 	}
 }
 
+func TestPlatformAuthUsesTheFixedBitbucketUsernameForAPITokens(t *testing.T) {
+	InitTokenManager([]string{"s3cret"})
+	t.Cleanup(func() { tokenManager = nil })
+
+	server := config.Server{Protocol: "https", Domain: "bitbucket.org"}
+
+	cases := []struct {
+		name string
+		cfg  config.Config
+		want string
+	}{
+		{"api token", config.Config{Platform: "bitbucket", Username: "alice", Email: "alice@example.com", Server: server}, "x-bitbucket-api-token-auth"},
+		{"no email", config.Config{Platform: "bitbucket", Username: "alice", Server: server}, "alice"},
+		{"another platform", config.Config{Platform: "github", Username: "alice", Email: "alice@example.com", Server: server}, "alice"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := platformAuth(tc.cfg).username; got != tc.want {
+				t.Errorf("git username: got %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestScrubStoredCredentialsRewritesAnOldRemote(t *testing.T) {
 	requireGit(t)
 

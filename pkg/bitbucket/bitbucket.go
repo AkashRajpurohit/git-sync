@@ -12,12 +12,14 @@ import (
 type BitbucketClient struct {
 	tokenManager *token.Manager
 	username     string
+	email        string
 }
 
-func NewBitbucketClient(username string, tokens []string) *BitbucketClient {
+func NewBitbucketClient(username, email string, tokens []string) *BitbucketClient {
 	return &BitbucketClient{
 		tokenManager: token.NewManager(tokens),
 		username:     username,
+		email:        email,
 	}
 }
 
@@ -26,6 +28,10 @@ func (c *BitbucketClient) GetTokenManager() *token.Manager {
 }
 
 func (c *BitbucketClient) createClient() (*bb.Client, error) {
+	if c.email != "" {
+		return bb.NewAPITokenAuth(c.email, c.tokenManager.GetNextToken())
+	}
+
 	return bb.NewBasicAuth(c.username, c.tokenManager.GetNextToken())
 }
 
@@ -37,11 +43,12 @@ func (c *BitbucketClient) Sync(cfg config.Config) error {
 
 	gitSync.LogRepoCount(len(repos), cfg.Platform)
 
+	if cfg.IncludeWiki {
+		logger.Info("Bitbucket removed wikis on 2026-08-20, so there are none to sync. Wikis backed up earlier are left as they are.")
+	}
+
 	gitSync.SyncWithConcurrency(cfg, repos, func(repo *bb.Repository) {
 		gitSync.CloneOrUpdateRepo(cfg.Workspace, repo.Name, cfg)
-		if cfg.IncludeWiki && repo.Has_wiki {
-			gitSync.SyncWiki(cfg.Workspace, repo.Name, cfg)
-		}
 	})
 
 	return nil

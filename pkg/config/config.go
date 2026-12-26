@@ -48,6 +48,7 @@ type TelemetryConfig struct {
 
 type Config struct {
 	Username      string             `mapstructure:"username"`
+	Email         string             `mapstructure:"email"`
 	Token         string             `mapstructure:"token"`  // Deprecated: Use Tokens instead
 	Tokens        []string           `mapstructure:"tokens"` // New field for multiple tokens
 	Platform      string             `mapstructure:"platform"`
@@ -68,6 +69,10 @@ type Config struct {
 	Retry         RetryConfig        `mapstructure:"retry"`
 	Notification  NotificationConfig `mapstructure:"notification"`
 	Telemetry     TelemetryConfig    `mapstructure:"telemetry"`
+}
+
+func (c Config) HasPlatformLogin() bool {
+	return c.Username != "" || (c.Platform == "bitbucket" && c.Email != "")
 }
 
 func expandPath(path string) string {
@@ -144,6 +149,7 @@ func SaveConfig(config Config, cfgFile string) error {
 	viper.SetConfigPermissions(0o600)
 
 	viper.Set("username", config.Username)
+	viper.Set("email", config.Email)
 	viper.Set("tokens", config.Tokens) // Save only tokens array
 	viper.Set("include_repos", config.IncludeRepos)
 	viper.Set("exclude_repos", config.ExcludeRepos)

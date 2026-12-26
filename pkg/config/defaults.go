@@ -30,6 +30,10 @@ func SetSensibleDefaults(cfg *Config) {
 		}
 	}
 
+	if cfg.Platform == "bitbucket" && cfg.Email == "" && len(cfg.RawGitURLs) == 0 {
+		logger.Warn("Bitbucket no longer accepts app passwords. Create an API token, put it in 'tokens' and set 'email' to your Atlassian account email. See: https://github.com/AkashRajpurohit/git-sync/wiki/Generating-Credentials")
+	}
+
 	// TODO: Remove these before v1.0.0 release
 	// If concurrency is not set, set it to 5
 	if cfg.Concurrency == 0 {

@@ -32,3 +32,24 @@ func TestSaveConfigKeepsTheFilePrivate(t *testing.T) {
 		t.Errorf("config file mode: got %o, want 600", mode)
 	}
 }
+
+func TestSaveConfigKeepsTheEmail(t *testing.T) {
+	logger.InitLogger("fatal")
+
+	path := filepath.Join(t.TempDir(), "config.yaml")
+
+	cfg := GetInitialConfig()
+	cfg.Platform = "bitbucket"
+	cfg.Email = "akash@example.com"
+	if err := SaveConfig(cfg, path); err != nil {
+		t.Fatalf("SaveConfig returned an error: %v", err)
+	}
+
+	loaded, err := LoadConfig(path)
+	if err != nil {
+		t.Fatalf("LoadConfig returned an error: %v", err)
+	}
+	if loaded.Email != "akash@example.com" {
+		t.Errorf("email after a save and load: got %q", loaded.Email)
+	}
+}

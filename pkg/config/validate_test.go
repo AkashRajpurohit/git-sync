@@ -312,6 +312,39 @@ func TestValidateConfig(t *testing.T) {
 			},
 			wantErr: false,
 		},
+		{
+			name: "Bitbucket API token with an email and no username",
+			cfg: Config{
+				BackupDir:   "test",
+				CloneType:   "bare",
+				Concurrency: 5,
+				Platform:    "bitbucket",
+				Workspace:   "acme",
+				Server: Server{
+					Domain:   "bitbucket.org",
+					Protocol: "https",
+				},
+				Email:  "test@example.com",
+				Tokens: []string{"test"},
+			},
+			wantErr: false,
+		},
+		{
+			name: "An email does not replace the username on other platforms",
+			cfg: Config{
+				BackupDir:   "test",
+				CloneType:   "bare",
+				Concurrency: 5,
+				Platform:    "github",
+				Server: Server{
+					Domain:   "github.com",
+					Protocol: "https",
+				},
+				Email:  "test@example.com",
+				Tokens: []string{"test"},
+			},
+			wantErr: true,
+		},
 	}
 
 	for _, tt := range tests {
