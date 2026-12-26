@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/AkashRajpurohit/git-sync/pkg/gitlab"
 	"github.com/AkashRajpurohit/git-sync/pkg/logger"
 	"github.com/AkashRajpurohit/git-sync/pkg/raw"
+	gitSync "github.com/AkashRajpurohit/git-sync/pkg/sync"
 	"github.com/AkashRajpurohit/git-sync/pkg/telemetry"
 	ch "github.com/robfig/cron/v3"
 	"github.com/spf13/cobra"
@@ -24,10 +26,14 @@ var (
 	cron      string
 )
 
+var errSyncFailed = errors.New("the sync finished with failures")
+
 var rootCmd = &cobra.Command{
-	Use:   "git-sync",
-	Short: "A tool to backup and sync your git repositories",
-	Run: func(cmd *cobra.Command, args []string) {
+	Use:           "git-sync",
+	Short:         "A tool to backup and sync your git repositories",
+	SilenceErrors: true,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		cmd.SilenceUsage = true
 		logger.InitLogger(logLevel)
 
 		configPath := config.GetConfigFile(cfgFile)
@@ -44,7 +50,7 @@ var rootCmd = &cobra.Command{
 			}
 			logger.Infof("Created new config file at: %s", configPath)
 			logger.Info("Please update the configuration according to your needs. See: https://github.com/AkashRajpurohit/git-sync/wiki/Configuration")
-			return
+			return nil
 		}
 
 		// Load existing config
@@ -53,7 +59,7 @@ var rootCmd = &cobra.Command{
 			if _, ok := err.(*config.InvalidConfigError); ok {
 				logger.Errorf("Invalid configuration: %v", err)
 				logger.Info("Please check for correct configuration format at: https://github.com/AkashRajpurohit/git-sync/wiki/Configuration")
-				return
+				return err
 			}
 			logger.Fatalf("Error loading config file: %v", err)
 		}
@@ -115,22 +121,9 @@ var rootCmd = &cobra.Command{
 		}
 
 		if cfg.Cron != "" {
-			c := ch.New()
+			c := ch.New(ch.WithChain(ch.SkipIfStillRunning(cronLogger{})))
 			_, err := c.AddFunc(cfg.Cron, func() {
-				// First sync platform repositories if configured
-				if platformClient != nil {
-					if err := platformClient.Sync(cfg); err != nil {
-						logger.Errorf("Error syncing platform repositories: %s", err)
-					}
-				}
-
-				// Then sync raw git URLs if any
-				if hasRawURLs {
-					rawClient := raw.NewRawClient()
-					if err := rawClient.Sync(cfg); err != nil {
-						logger.Errorf("Error syncing raw repositories: %s", err)
-					}
-				}
+				runSync(cfg, platformClient)
 			})
 
 			if err != nil {
@@ -142,28 +135,49 @@ var rootCmd = &cobra.Command{
 
 			// Wait indefinitely
 			select {}
-		} else {
-			// First sync platform repositories if configured
-			if platformClient != nil {
-				if err := platformClient.Sync(cfg); err != nil {
-					logger.Errorf("Error syncing platform repositories: %s", err)
-				}
-			}
-
-			// Then sync raw git URLs if any
-			if hasRawURLs {
-				rawClient := raw.NewRawClient()
-				if err := rawClient.Sync(cfg); err != nil {
-					logger.Errorf("Error syncing raw repositories: %s", err)
-				}
-			}
 		}
+
+		if failed := runSync(cfg, platformClient); failed {
+			return errSyncFailed
+		}
+
+		return nil
 	},
+}
+
+type cronLogger struct{}
+
+func (cronLogger) Info(msg string, keysAndValues ...interface{}) {
+	if msg == "skip" {
+		logger.Warn("The previous sync is still running, skipping this scheduled run")
+	}
+}
+
+func (cronLogger) Error(err error, msg string, keysAndValues ...interface{}) {
+	logger.Errorf("cron: %s: %v", msg, err)
+}
+
+func runSync(cfg config.Config, platformClient client.Client) bool {
+	if platformClient != nil {
+		if err := platformClient.Sync(cfg); err != nil {
+			logger.Errorf("Error syncing platform repositories: %s", err)
+			gitSync.RecordRepoFailure(fmt.Sprintf("%s repositories", cfg.Platform), err)
+		}
+	}
+
+	if len(cfg.RawGitURLs) > 0 {
+		if err := raw.NewRawClient().Sync(cfg); err != nil {
+			logger.Errorf("Error syncing raw repositories: %s", err)
+			gitSync.RecordRepoFailure("raw repositories", err)
+		}
+	}
+
+	return gitSync.LogSyncSummary(&cfg)
 }
 
 func Execute() {
 	if err := rootCmd.Execute(); err != nil {
-		fmt.Println(err)
+		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }

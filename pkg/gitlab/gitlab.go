@@ -56,13 +56,13 @@ func (c *GitlabClient) Sync(cfg config.Config) error {
 			allIssues, err := c.fetchIssues(project.ID, since, hasPrevSync)
 			if err != nil {
 				logger.Errorf("Failed to fetch issues for %s/%s: %v", project.Namespace.FullPath, project.Path, err)
+				gitSync.RecordIssuesFailure(fmt.Sprintf("%s/%s", project.Namespace.FullPath, project.Path), err)
 			} else {
 				gitSync.SyncIssues(project.Namespace.FullPath, project.Path, allIssues, cfg)
 			}
 		}
 	})
 
-	gitSync.LogSyncSummary(&cfg)
 	return nil
 }
 
@@ -85,15 +85,23 @@ func (c *GitlabClient) getProjects(cfg config.Config) ([]*gl.Project, error) {
 	options := []gl.RequestOptionFunc{}
 	var projects []*gl.Project
 	for {
-		pageResults, response, err := client.Projects.ListProjects(requestOpts, options...)
-
-		if err != nil {
-			logger.Debugf("Error with current token, trying next token: %v", err)
-			client, err = c.createClient()
-			if err != nil {
-				return nil, err
+		var pageResults []*gl.Project
+		var response *gl.Response
+		err := gitSync.RetryWithTokens(cfg, len(c.tokenManager.GetAllTokens()), func() error {
+			var listErr error
+			pageResults, response, listErr = client.Projects.ListProjects(requestOpts, options...)
+			if listErr == nil {
+				return nil
 			}
-			continue
+
+			logger.Debugf("Error with current token, trying next token: %v", listErr)
+			if next, clientErr := c.createClient(); clientErr == nil {
+				client = next
+			}
+			return listErr
+		}, "list projects")
+		if err != nil {
+			return nil, err
 		}
 
 		projects = append(projects, pageResults...)
@@ -192,10 +200,9 @@ func (c *GitlabClient) fetchIssues(projectID int64, since time.Time, incremental
 			logger.Debugf("Fetching notes for issue #%d in project %d", glIssue.IID, projectID)
 			notes, err := fetchIssueNotes(client, projectID, glIssue.IID)
 			if err != nil {
-				logger.Warnf("Failed to fetch notes for issue #%d: %v", glIssue.IID, err)
-			} else {
-				issue.Comments = notes
+				return nil, fmt.Errorf("notes of issue #%d: %w", glIssue.IID, err)
 			}
+			issue.Comments = notes
 
 			allIssues = append(allIssues, issue)
 		}

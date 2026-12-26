@@ -75,7 +75,7 @@ func CloneOrUpdateRepo(repoOwner, repoName string, config config.Config) {
 	if _, err := os.Stat(repoPath); os.IsNotExist(err) {
 		logger.Info("Cloning repo: ", repoFullName)
 
-		err := retryOperation(config, func() error {
+		err := Retry(config, func() error {
 			command := getGitCloneCommand(config.CloneType, repoPath, repoURL)
 			output, err := command.CombinedOutput()
 			logger.Debugf("Output: %s\n", output)
@@ -84,7 +84,7 @@ func CloneOrUpdateRepo(repoOwner, repoName string, config config.Config) {
 
 		if err != nil {
 			logger.Errorf("Failed to clone repo %s: %v", repoFullName, err)
-			recordRepoFailure(repoFullName, err)
+			RecordRepoFailure(repoFullName, err)
 			return
 		}
 
@@ -93,7 +93,7 @@ func CloneOrUpdateRepo(repoOwner, repoName string, config config.Config) {
 	} else {
 		logger.Info("Updating repo: ", repoFullName)
 
-		err := retryOperation(config, func() error {
+		err := Retry(config, func() error {
 			command := getGitFetchCommand(config.CloneType, repoPath, repoURL)
 			output, err := command.CombinedOutput()
 			logger.Debugf("Output: %s\n", output)
@@ -102,7 +102,7 @@ func CloneOrUpdateRepo(repoOwner, repoName string, config config.Config) {
 
 		if err != nil {
 			logger.Errorf("Failed to update repo %s: %v", repoFullName, err)
-			recordRepoFailure(repoFullName, err)
+			RecordRepoFailure(repoFullName, err)
 			return
 		}
 
@@ -117,7 +117,7 @@ func CloneOrUpdateRawRepo(repoOwner, repoName, repoURL string, config config.Con
 	if _, err := os.Stat(repoPath); os.IsNotExist(err) {
 		logger.Info("Cloning raw repo: ", repoURL)
 
-		err := retryOperation(config, func() error {
+		err := Retry(config, func() error {
 			command := getGitCloneCommand(config.CloneType, repoPath, repoURL)
 			output, err := command.CombinedOutput()
 			logger.Debugf("Output: %s\n", output)
@@ -126,7 +126,7 @@ func CloneOrUpdateRawRepo(repoOwner, repoName, repoURL string, config config.Con
 
 		if err != nil {
 			logger.Errorf("Failed to clone raw repo %s: %v", repoURL, err)
-			recordRepoFailure(repoURL, err)
+			RecordRepoFailure(repoURL, err)
 			return
 		}
 
@@ -135,7 +135,7 @@ func CloneOrUpdateRawRepo(repoOwner, repoName, repoURL string, config config.Con
 	} else {
 		logger.Info("Updating raw repo: ", repoURL)
 
-		err := retryOperation(config, func() error {
+		err := Retry(config, func() error {
 			command := getGitFetchCommand(config.CloneType, repoPath, repoURL)
 			output, err := command.CombinedOutput()
 			logger.Debugf("Output: %s\n", output)
@@ -144,7 +144,7 @@ func CloneOrUpdateRawRepo(repoOwner, repoName, repoURL string, config config.Con
 
 		if err != nil {
 			logger.Errorf("Failed to update raw repo %s: %v", repoURL, err)
-			recordRepoFailure(repoURL, err)
+			RecordRepoFailure(repoURL, err)
 			return
 		}
 
@@ -172,7 +172,7 @@ func SyncWiki(repoOwner, repoName string, config config.Config) {
 		logger.Info("Cloning wiki: ", repoFullName)
 		wikiNotFound := false
 
-		err := retryOperation(config, func() error {
+		err := Retry(config, func() error {
 			command := exec.Command("git", "clone", repoWikiURL, repoWikiPath)
 			output, err := command.CombinedOutput()
 			logger.Debugf("Output: %s\n", output)
@@ -199,7 +199,7 @@ func SyncWiki(repoOwner, repoName string, config config.Config) {
 	} else {
 		logger.Info("Updating wiki: ", repoFullName)
 
-		err := retryOperation(config, func() error {
+		err := Retry(config, func() error {
 			command := exec.Command("git", "-C", repoWikiPath, "pull", "--prune", "origin")
 			output, err := command.CombinedOutput()
 			logger.Debugf("Output: %s\n", output)
@@ -221,13 +221,13 @@ func SyncIssues(repoOwner, repoName string, allIssues []issues.Issue, cfg config
 	repoFullName := fmt.Sprintf("%s/%s", repoOwner, repoName)
 	logger.Info("Syncing issues for: ", repoFullName)
 
-	err := retryOperation(cfg, func() error {
+	err := Retry(cfg, func() error {
 		return issues.WriteIssues(cfg.BackupDir, repoOwner, repoName, allIssues)
 	}, fmt.Sprintf("sync issues %s", repoFullName))
 
 	if err != nil {
 		logger.Errorf("Failed to sync issues for %s: %v", repoFullName, err)
-		recordIssuesFailure(repoFullName, err)
+		RecordIssuesFailure(repoFullName, err)
 		return
 	}
 

@@ -52,7 +52,6 @@ func (c *ForgejoClient) Sync(cfg config.Config) error {
 		}
 	})
 
-	gitSync.LogSyncSummary(&cfg)
 	return nil
 }
 
@@ -69,14 +68,23 @@ func (c *ForgejoClient) getUserRepos(cfg config.Config) ([]*fg.Repository, error
 	}
 
 	for {
-		repos, resp, err := client.ListMyRepos(fg.ListReposOptions{ListOptions: pageOpt})
-		if err != nil {
-			logger.Debugf("Error with current token, trying next token: %v", err)
-			client, err = c.createClient()
-			if err != nil {
-				return nil, err
+		var repos []*fg.Repository
+		var resp *fg.Response
+		err := gitSync.RetryWithTokens(cfg, len(c.tokenManager.GetAllTokens()), func() error {
+			var listErr error
+			repos, resp, listErr = client.ListMyRepos(fg.ListReposOptions{ListOptions: pageOpt})
+			if listErr == nil {
+				return nil
 			}
-			continue
+
+			logger.Debugf("Error with current token, trying next token: %v", listErr)
+			if next, clientErr := c.createClient(); clientErr == nil {
+				client = next
+			}
+			return listErr
+		}, "list repositories")
+		if err != nil {
+			return nil, err
 		}
 
 		var reposToInclude []*fg.Repository

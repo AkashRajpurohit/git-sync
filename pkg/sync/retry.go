@@ -8,10 +8,9 @@ import (
 	"github.com/AkashRajpurohit/git-sync/pkg/logger"
 )
 
-func retryOperation(cfg config.Config, operation func() error, operationName string) error {
+func Retry(cfg config.Config, operation func() error, operationName string) error {
 	var lastErr error
 
-	// If retry count is 0 or negative, just execute once without retries
 	if cfg.Retry.Count <= 0 {
 		return operation()
 	}
@@ -34,4 +33,12 @@ func retryOperation(cfg config.Config, operation func() error, operationName str
 	}
 
 	return fmt.Errorf("operation failed after %d attempts: %v", cfg.Retry.Count, lastErr)
+}
+
+func RetryWithTokens(cfg config.Config, tokenCount int, operation func() error, operationName string) error {
+	if cfg.Retry.Count < tokenCount {
+		cfg.Retry.Count = tokenCount
+	}
+
+	return Retry(cfg, operation, operationName)
 }

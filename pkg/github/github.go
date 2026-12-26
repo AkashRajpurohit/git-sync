@@ -18,6 +18,7 @@ import (
 
 type GitHubClient struct {
 	tokenManager *token.Manager
+	apiURL       string
 }
 
 func NewGitHubClient(tokens []string) *GitHubClient {
@@ -31,7 +32,12 @@ func (c *GitHubClient) GetTokenManager() *token.Manager {
 }
 
 func (c *GitHubClient) createClient() (*gh.Client, error) {
-	return gh.NewClient(gh.WithAuthToken(c.tokenManager.GetNextToken()))
+	options := []gh.ClientOptionsFunc{gh.WithAuthToken(c.tokenManager.GetNextToken())}
+	if c.apiURL != "" {
+		options = append(options, gh.WithURLs(&c.apiURL, nil))
+	}
+
+	return gh.NewClient(options...)
 }
 
 func (c *GitHubClient) Sync(cfg config.Config) error {
@@ -54,13 +60,13 @@ func (c *GitHubClient) Sync(cfg config.Config) error {
 			allIssues, err := c.fetchIssues(owner, repoName, since, hasPrevSync)
 			if err != nil {
 				logger.Errorf("Failed to fetch issues for %s/%s: %v", owner, repoName, err)
+				gitSync.RecordIssuesFailure(fmt.Sprintf("%s/%s", owner, repoName), err)
 			} else {
 				gitSync.SyncIssues(owner, repoName, allIssues, cfg)
 			}
 		}
 	})
 
-	gitSync.LogSyncSummary(&cfg)
 	return nil
 }
 
@@ -77,14 +83,23 @@ func (c *GitHubClient) getRepos(cfg config.Config) ([]*gh.Repository, error) {
 
 	var allRepos []*gh.Repository
 	for {
-		repos, resp, err := client.Repositories.ListByAuthenticatedUser(ctx, opt)
-		if err != nil {
-			logger.Debugf("Error with current token, trying next token: %v", err)
-			client, err = c.createClient()
-			if err != nil {
-				return nil, err
+		var repos []*gh.Repository
+		var resp *gh.Response
+		err := gitSync.RetryWithTokens(cfg, len(c.tokenManager.GetAllTokens()), func() error {
+			var listErr error
+			repos, resp, listErr = client.Repositories.ListByAuthenticatedUser(ctx, opt)
+			if listErr == nil {
+				return nil
 			}
-			continue
+
+			logger.Debugf("Error with current token, trying next token: %v", listErr)
+			if next, clientErr := c.createClient(); clientErr == nil {
+				client = next
+			}
+			return listErr
+		}, "list repositories")
+		if err != nil {
+			return nil, err
 		}
 
 		var reposToInclude []*gh.Repository
@@ -208,10 +223,9 @@ func (c *GitHubClient) fetchIssues(owner, repo string, since time.Time, incremen
 			logger.Debugf("Fetching comments for issue #%d in %s", ghIssue.GetNumber(), repoFullName)
 			comments, err := c.fetchIssueComments(ctx, client, owner, repo, ghIssue.GetNumber())
 			if err != nil {
-				logger.Warnf("Failed to fetch comments for issue #%d in %s: %v", ghIssue.GetNumber(), repoFullName, err)
-			} else {
-				issue.Comments = comments
+				return nil, fmt.Errorf("comments of issue #%d: %w", ghIssue.GetNumber(), err)
 			}
+			issue.Comments = comments
 		}
 
 		allIssues = append(allIssues, issue)

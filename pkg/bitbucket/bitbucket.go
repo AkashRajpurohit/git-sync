@@ -44,7 +44,6 @@ func (c *BitbucketClient) Sync(cfg config.Config) error {
 		}
 	})
 
-	gitSync.LogSyncSummary(&cfg)
 	return nil
 }
 
@@ -60,14 +59,22 @@ func (c *BitbucketClient) getRepos(cfg config.Config) ([]*bb.Repository, error) 
 
 	var allRepos []*bb.Repository
 	for {
-		repos, err := client.Repositories.ListForAccount(opt)
-		if err != nil {
-			logger.Debugf("Error with current token, trying next token: %v", err)
-			client, err = c.createClient()
-			if err != nil {
-				return nil, err
+		var repos *bb.RepositoriesRes
+		err := gitSync.RetryWithTokens(cfg, len(c.tokenManager.GetAllTokens()), func() error {
+			var listErr error
+			repos, listErr = client.Repositories.ListForAccount(opt)
+			if listErr == nil {
+				return nil
 			}
-			continue
+
+			logger.Debugf("Error with current token, trying next token: %v", listErr)
+			if next, clientErr := c.createClient(); clientErr == nil {
+				client = next
+			}
+			return listErr
+		}, "list repositories")
+		if err != nil {
+			return nil, err
 		}
 
 		var reposToInclude []*bb.Repository

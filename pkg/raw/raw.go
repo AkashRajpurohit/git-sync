@@ -40,6 +40,5 @@ func (c RawClient) Sync(cfg config.Config) error {
 		gitSync.CloneOrUpdateRawRepo(owner, name, repoURL, cfg)
 	})
 
-	gitSync.LogSyncSummary(&cfg)
 	return nil
 }

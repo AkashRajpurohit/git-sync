@@ -30,7 +30,7 @@ func recordRepoSuccess() {
 	stats.ReposSuccess++
 }
 
-func recordRepoFailure(repoName string, err error) {
+func RecordRepoFailure(repoName string, err error) {
 	stats.mu.Lock()
 	defer stats.mu.Unlock()
 	stats.ReposFailed = append(stats.ReposFailed, fmt.Sprintf("%s (Error: %v)", repoName, err))
@@ -54,7 +54,7 @@ func recordIssuesSuccess() {
 	stats.IssuesSuccess++
 }
 
-func recordIssuesFailure(repoName string, err error) {
+func RecordIssuesFailure(repoName string, err error) {
 	stats.mu.Lock()
 	defer stats.mu.Unlock()
 	stats.IssuesFailed = append(stats.IssuesFailed, fmt.Sprintf("%s (Error: %v)", repoName, err))
@@ -64,7 +64,7 @@ func LogRepoCount(count int, repoType string) {
 	logger.Info("Total ", repoType, " repositories: ", count)
 }
 
-func LogSyncSummary(cfg *config.Config) {
+func LogSyncSummary(cfg *config.Config) bool {
 	logger.Infof("✅ Repositories: %d successfully synced", stats.ReposSuccess)
 	if len(stats.ReposFailed) > 0 {
 		failedRepos := []string{}
@@ -129,6 +129,10 @@ func LogSyncSummary(cfg *config.Config) {
 		"arch":           runtime.GOARCH,
 	})
 
+	failed := summary.HasFailures()
+
 	// Reset stats for next sync
 	stats = &SyncStats{}
+
+	return failed
 }
