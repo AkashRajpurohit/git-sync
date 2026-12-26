@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/AkashRajpurohit/git-sync/pkg/logger"
@@ -51,5 +52,28 @@ func TestSaveConfigKeepsTheEmail(t *testing.T) {
 	}
 	if loaded.Email != "akash@example.com" {
 		t.Errorf("email after a save and load: got %q", loaded.Email)
+	}
+}
+
+func TestSaveConfigWritesKeysThatLoadBack(t *testing.T) {
+	logger.InitLogger("fatal")
+
+	path := filepath.Join(t.TempDir(), "config.yaml")
+
+	cfg := GetInitialConfig()
+	cfg.Notification.Gotify = &GotifyConfig{AppToken: "app-token"}
+	if err := SaveConfig(cfg, path); err != nil {
+		t.Fatalf("SaveConfig returned an error: %v", err)
+	}
+
+	written, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, key := range []string{"only_failures: true", "app_token: app-token"} {
+		if !strings.Contains(string(written), key) {
+			t.Errorf("the written config is missing %q:\n%s", key, written)
+		}
 	}
 }

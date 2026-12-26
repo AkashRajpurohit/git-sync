@@ -22,7 +22,7 @@ type RetryConfig struct {
 
 type NotificationConfig struct {
 	Enabled      bool          `mapstructure:"enabled"`
-	OnlyFailures bool          `mapstructure:"only_failures"`
+	OnlyFailures bool          `mapstructure:"only_failures" yaml:"only_failures"`
 	Ntfy         *NtfyConfig   `mapstructure:"ntfy"`
 	Gotify       *GotifyConfig `mapstructure:"gotify"`
 }
@@ -38,7 +38,7 @@ type NtfyConfig struct {
 
 type GotifyConfig struct {
 	URL      string `mapstructure:"url"`
-	AppToken string `mapstructure:"app_token"`
+	AppToken string `mapstructure:"app_token" yaml:"app_token"`
 	Priority int    `mapstructure:"priority"`
 }
 
