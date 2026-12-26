@@ -34,7 +34,7 @@
 
 ## 🤔 Why `git-sync`?
 
-Remember when `@defunkt` [GitHub account got banned?](https://twitter.com/defunkt/status/1754610843361362360) Well, he is the co-founder of GitHub so he did get his account un-banned pretty quickly but what if you are not that lucky?
+Remember when `@defunkt` [GitHub account got banned?](https://news.ycombinator.com/item?id=39267200) Well, he is the co-founder of GitHub so he did get his account un-banned pretty quickly but what if you are not that lucky?
 
 Recently I have seen many developers [getting their GitHub account banned](https://www.reddit.com/r/github/search/?q=account+got+banned&sort=new) and losing access to their repositories. Some may be able to recover their account (but there is delay in that) and some may not be able to recover their account at all. What would you do if you lose access to your repositories? What if GitHub goes down? What if you accidentally delete your repositories? The answer is simple, you should have a backup of your repositories.
 
