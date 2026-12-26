@@ -139,8 +139,9 @@ func LoadConfig(cfgFile string) (Config, error) {
 func SaveConfig(config Config, cfgFile string) error {
 	configFile := GetConfigFile(cfgFile)
 
-	os.MkdirAll(filepath.Dir(configFile), os.ModePerm)
+	os.MkdirAll(filepath.Dir(configFile), 0o700)
 	viper.SetConfigFile(configFile)
+	viper.SetConfigPermissions(0o600)
 
 	viper.Set("username", config.Username)
 	viper.Set("tokens", config.Tokens) // Save only tokens array

@@ -3,7 +3,6 @@ package sync
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -23,43 +22,27 @@ func getBaseDirectoryPath(repoOwner, repoName string, config config.Config) stri
 	return filepath.Join(config.BackupDir, repoOwner, repoName)
 }
 
-func getGitCloneCommand(CloneType, repoPath, repoURL string) *exec.Cmd {
-	switch CloneType {
-	case "bare":
-		logger.Debugf("Cloning repo with bare clone type: %s", repoURL)
-		return exec.Command("git", "clone", "--bare", repoURL, repoPath)
+func cloneArgs(cloneType, repoPath, repoURL string) []string {
+	switch cloneType {
 	case "full":
-		logger.Debugf("Cloning repo with full clone type: %s", repoURL)
-		return exec.Command("git", "clone", repoURL, repoPath)
+		return []string{"clone", repoURL, repoPath}
 	case "mirror":
-		logger.Debugf("Cloning repo with mirror clone type: %s", repoURL)
-		return exec.Command("git", "clone", "--mirror", repoURL, repoPath)
+		return []string{"clone", "--mirror", repoURL, repoPath}
 	case "shallow":
-		logger.Debugf("Cloning repo with shallow clone type: %s", repoURL)
-		return exec.Command("git", "clone", "--depth", "1", repoURL, repoPath)
+		return []string{"clone", "--depth", "1", repoURL, repoPath}
 	default:
-		logger.Debugf("[Default] Cloning repo with bare clone type: %s", repoURL)
-		return exec.Command("git", "clone", "--bare", repoURL, repoPath)
+		return []string{"clone", "--bare", repoURL, repoPath}
 	}
 }
 
-func getGitFetchCommand(CloneType, repoPath, repoURL string) *exec.Cmd {
-	switch CloneType {
-	case "bare":
-		logger.Debugf("Updating repo with bare clone type: %s", repoPath)
-		return exec.Command("git", "--git-dir", repoPath, "fetch", "--prune", repoURL, "+*:*")
-	case "full":
-		logger.Debugf("Updating repo with full clone type: %s", repoPath)
-		return exec.Command("git", "-C", repoPath, "pull", "--prune", repoURL)
+func fetchArgs(cloneType, repoPath, repoURL string) []string {
+	switch cloneType {
+	case "full", "shallow":
+		return []string{"-C", repoPath, "pull", "--prune", repoURL}
 	case "mirror":
-		logger.Debugf("Updating repo with mirror clone type: %s", repoPath)
-		return exec.Command("git", "-C", repoPath, "fetch", "--prune", repoURL, "+*:*")
-	case "shallow":
-		logger.Debugf("Updating repo with shallow clone type: %s", repoPath)
-		return exec.Command("git", "-C", repoPath, "pull", "--prune", repoURL)
+		return []string{"-C", repoPath, "fetch", "--prune", repoURL, "+*:*"}
 	default:
-		logger.Debugf("[Default] Updating repo with bare clone type: %s", repoPath)
-		return exec.Command("git", "--git-dir", repoPath, "fetch", "--prune", repoURL, "+*:*")
+		return []string{"--git-dir", repoPath, "fetch", "--prune", repoURL, "+*:*"}
 	}
 }
 
@@ -69,88 +52,59 @@ func CloneOrUpdateRepo(repoOwner, repoName string, config config.Config) {
 	}
 
 	repoFullName := fmt.Sprintf("%s/%s", repoOwner, repoName)
-	repoURL := fmt.Sprintf("%s://%s:%s@%s/%s.git", config.Server.Protocol, config.Username, tokenManager.GetNextToken(), config.Server.Domain, repoFullName)
+	repoURL := platformRepoURL(config, repoFullName, ".git")
 	repoPath := filepath.Join(getBaseDirectoryPath(repoOwner, repoName, config), repoName+".git")
 
-	if _, err := os.Stat(repoPath); os.IsNotExist(err) {
-		logger.Info("Cloning repo: ", repoFullName)
-
-		err := Retry(config, func() error {
-			command := getGitCloneCommand(config.CloneType, repoPath, repoURL)
-			output, err := command.CombinedOutput()
-			logger.Debugf("Output: %s\n", output)
-			return err
-		}, fmt.Sprintf("clone %s", repoFullName))
-
-		if err != nil {
-			logger.Errorf("Failed to clone repo %s: %v", repoFullName, err)
-			RecordRepoFailure(repoFullName, err)
-			return
-		}
-
-		logger.Info("Cloned repo: ", repoFullName)
-		recordRepoSuccess()
-	} else {
-		logger.Info("Updating repo: ", repoFullName)
-
-		err := Retry(config, func() error {
-			command := getGitFetchCommand(config.CloneType, repoPath, repoURL)
-			output, err := command.CombinedOutput()
-			logger.Debugf("Output: %s\n", output)
-			return err
-		}, fmt.Sprintf("update %s", repoFullName))
-
-		if err != nil {
-			logger.Errorf("Failed to update repo %s: %v", repoFullName, err)
-			RecordRepoFailure(repoFullName, err)
-			return
-		}
-
-		logger.Info("Updated repo: ", repoFullName)
-		recordRepoSuccess()
-	}
+	cloneOrUpdate("repo", repoFullName, repoPath, repoURL, platformAuth(config), config)
 }
 
 func CloneOrUpdateRawRepo(repoOwner, repoName, repoURL string, config config.Config) {
 	repoPath := filepath.Join(getBaseDirectoryPath(repoOwner, repoName, config), repoName+".git")
 
+	cloneOrUpdate("raw repo", repoURL, repoPath, repoURL, nil, config)
+}
+
+func cloneOrUpdate(kind, label, repoPath, repoURL string, auth *gitAuth, config config.Config) {
 	if _, err := os.Stat(repoPath); os.IsNotExist(err) {
-		logger.Info("Cloning raw repo: ", repoURL)
+		logger.Infof("Cloning %s: %s", kind, label)
+		logger.Debugf("Cloning with clone type %s: %s", config.CloneType, repoURL)
 
 		err := Retry(config, func() error {
-			command := getGitCloneCommand(config.CloneType, repoPath, repoURL)
-			output, err := command.CombinedOutput()
-			logger.Debugf("Output: %s\n", output)
+			_, err := runGit(gitCommand(auth, cloneArgs(config.CloneType, repoPath, repoURL)...))
 			return err
-		}, fmt.Sprintf("clone %s", repoURL))
+		}, fmt.Sprintf("clone %s", label))
 
 		if err != nil {
-			logger.Errorf("Failed to clone raw repo %s: %v", repoURL, err)
-			RecordRepoFailure(repoURL, err)
+			logger.Errorf("Failed to clone %s %s: %v", kind, label, err)
+			RecordRepoFailure(label, err)
 			return
 		}
 
-		logger.Info("Cloned raw repo: ", repoURL)
+		logger.Infof("Cloned %s: %s", kind, label)
 		recordRepoSuccess()
-	} else {
-		logger.Info("Updating raw repo: ", repoURL)
-
-		err := Retry(config, func() error {
-			command := getGitFetchCommand(config.CloneType, repoPath, repoURL)
-			output, err := command.CombinedOutput()
-			logger.Debugf("Output: %s\n", output)
-			return err
-		}, fmt.Sprintf("update %s", repoURL))
-
-		if err != nil {
-			logger.Errorf("Failed to update raw repo %s: %v", repoURL, err)
-			RecordRepoFailure(repoURL, err)
-			return
-		}
-
-		logger.Info("Updated raw repo: ", repoURL)
-		recordRepoSuccess()
+		return
 	}
+
+	logger.Infof("Updating %s: %s", kind, label)
+	logger.Debugf("Updating with clone type %s: %s", config.CloneType, repoPath)
+
+	if auth != nil {
+		scrubStoredCredentials(repoPath, repoURL)
+	}
+
+	err := Retry(config, func() error {
+		_, err := runGit(gitCommand(auth, fetchArgs(config.CloneType, repoPath, repoURL)...))
+		return err
+	}, fmt.Sprintf("update %s", label))
+
+	if err != nil {
+		logger.Errorf("Failed to update %s %s: %v", kind, label, err)
+		RecordRepoFailure(label, err)
+		return
+	}
+
+	logger.Infof("Updated %s: %s", kind, label)
+	recordRepoSuccess()
 }
 
 func SyncWiki(repoOwner, repoName string, config config.Config) {
@@ -159,13 +113,13 @@ func SyncWiki(repoOwner, repoName string, config config.Config) {
 	}
 
 	repoFullName := fmt.Sprintf("%s/%s", repoOwner, repoName)
-	repoWikiURL := fmt.Sprintf("%s://%s:%s@%s/%s.wiki.git", config.Server.Protocol, config.Username, tokenManager.GetNextToken(), config.Server.Domain, repoFullName)
+	repoWikiURL := platformRepoURL(config, repoFullName, ".wiki.git")
 	repoWikiPath := filepath.Join(getBaseDirectoryPath(repoOwner, repoName, config), repoName+".wiki.git")
 
 	// Special handling for bitbucket since it does not follow the traditional pattern for wiki repos
 	// @see here: https://support.atlassian.com/bitbucket-cloud/docs/clone-a-wiki/
 	if config.Platform == "bitbucket" {
-		repoWikiURL = fmt.Sprintf("%s://%s:%s@%s/%s.git/wiki", config.Server.Protocol, config.Username, tokenManager.GetNextToken(), config.Server.Domain, repoFullName)
+		repoWikiURL = platformRepoURL(config, repoFullName, ".git/wiki")
 	}
 
 	if _, err := os.Stat(repoWikiPath); os.IsNotExist(err) {
@@ -173,10 +127,8 @@ func SyncWiki(repoOwner, repoName string, config config.Config) {
 		wikiNotFound := false
 
 		err := Retry(config, func() error {
-			command := exec.Command("git", "clone", repoWikiURL, repoWikiPath)
-			output, err := command.CombinedOutput()
-			logger.Debugf("Output: %s\n", output)
-			if err != nil && strings.Contains(string(output), "not found") {
+			output, err := runGit(gitCommand(platformAuth(config), "clone", repoWikiURL, repoWikiPath))
+			if err != nil && strings.Contains(output, "not found") {
 				wikiNotFound = true
 				// Don't retry for non-existent wikis
 				return nil
@@ -199,10 +151,13 @@ func SyncWiki(repoOwner, repoName string, config config.Config) {
 	} else {
 		logger.Info("Updating wiki: ", repoFullName)
 
+		remote := repoWikiURL
+		if scrubStoredCredentials(repoWikiPath, repoWikiURL) {
+			remote = "origin"
+		}
+
 		err := Retry(config, func() error {
-			command := exec.Command("git", "-C", repoWikiPath, "pull", "--prune", "origin")
-			output, err := command.CombinedOutput()
-			logger.Debugf("Output: %s\n", output)
+			_, err := runGit(gitCommand(platformAuth(config), "-C", repoWikiPath, "pull", "--prune", remote))
 			return err
 		}, fmt.Sprintf("update wiki %s", repoFullName))
 
