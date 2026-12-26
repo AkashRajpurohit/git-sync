@@ -52,6 +52,10 @@ func ValidateConfig(cfg Config) error {
 		return fmt.Errorf("concurrency must be between 1 and 20")
 	}
 
+	if cfg.RewriteProtection.RetentionDays < 0 {
+		return fmt.Errorf("rewrite_protection.retention_days cannot be negative")
+	}
+
 	// Validate cron if provided
 	if cfg.Cron != "" {
 		_, err := cron.ParseStandard(cfg.Cron)

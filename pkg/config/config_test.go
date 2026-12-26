@@ -62,6 +62,7 @@ func TestSaveConfigWritesKeysThatLoadBack(t *testing.T) {
 
 	cfg := GetInitialConfig()
 	cfg.Notification.Gotify = &GotifyConfig{AppToken: "app-token"}
+	cfg.RewriteProtection.RetentionDays = 90
 	if err := SaveConfig(cfg, path); err != nil {
 		t.Fatalf("SaveConfig returned an error: %v", err)
 	}
@@ -71,9 +72,21 @@ func TestSaveConfigWritesKeysThatLoadBack(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, key := range []string{"only_failures: true", "app_token: app-token"} {
+	loaded, err := LoadConfig(path)
+	if err != nil {
+		t.Fatalf("LoadConfig returned an error: %v", err)
+	}
+
+	for _, key := range []string{"retention_days: 90", "only_failures: true", "app_token: app-token"} {
 		if !strings.Contains(string(written), key) {
 			t.Errorf("the written config is missing %q:\n%s", key, written)
 		}
+	}
+
+	if !loaded.RewriteProtection.Enabled || loaded.RewriteProtection.RetentionDays != 90 {
+		t.Errorf("rewrite_protection after a save and load: got %+v\n%s", loaded.RewriteProtection, written)
+	}
+	if !loaded.Notification.OnlyFailures {
+		t.Errorf("notification.only_failures after a save and load: got false\n%s", written)
 	}
 }

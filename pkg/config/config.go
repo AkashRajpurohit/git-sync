@@ -42,6 +42,11 @@ type GotifyConfig struct {
 	Priority int    `mapstructure:"priority"`
 }
 
+type RewriteProtectionConfig struct {
+	Enabled       bool `mapstructure:"enabled"`
+	RetentionDays int  `mapstructure:"retention_days" yaml:"retention_days"`
+}
+
 type TelemetryConfig struct {
 	Enabled bool `mapstructure:"enabled"`
 }
@@ -69,6 +74,8 @@ type Config struct {
 	Retry         RetryConfig        `mapstructure:"retry"`
 	Notification  NotificationConfig `mapstructure:"notification"`
 	Telemetry     TelemetryConfig    `mapstructure:"telemetry"`
+
+	RewriteProtection RewriteProtectionConfig `mapstructure:"rewrite_protection"`
 }
 
 func (c Config) HasPlatformLogin() bool {
@@ -128,6 +135,7 @@ func LoadConfig(cfgFile string) (Config, error) {
 	viper.SetConfigType("yaml")
 
 	viper.SetDefault("telemetry.enabled", true)
+	viper.SetDefault("rewrite_protection.enabled", true)
 
 	if err := viper.ReadInConfig(); err != nil {
 		return config, err
@@ -169,6 +177,7 @@ func SaveConfig(config Config, cfgFile string) error {
 	viper.Set("retry", config.Retry)
 	viper.Set("notification", config.Notification)
 	viper.Set("telemetry", config.Telemetry)
+	viper.Set("rewrite_protection", config.RewriteProtection)
 
 	return viper.WriteConfig()
 }
@@ -201,6 +210,10 @@ func GetInitialConfig() Config {
 		},
 		Telemetry: TelemetryConfig{
 			Enabled: true,
+		},
+		RewriteProtection: RewriteProtectionConfig{
+			Enabled:       true,
+			RetentionDays: 0,
 		},
 		Notification: NotificationConfig{
 			Enabled:      false,

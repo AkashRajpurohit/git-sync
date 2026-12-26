@@ -19,6 +19,7 @@ type SyncSummary struct {
 	WikisFailed   []string
 	IssuesSuccess int
 	IssuesFailed  []string
+	RefsPreserved int
 }
 
 func (s *SyncSummary) HasFailures() bool {
@@ -50,6 +51,10 @@ func (s *SyncSummary) FormatMessage() string {
 		for _, issue := range s.IssuesFailed {
 			sb.WriteString(fmt.Sprintf("- %s\n", issue))
 		}
+	}
+
+	if s.RefsPreserved > 0 {
+		sb.WriteString(fmt.Sprintf("🛟 Rewrite protection: kept %d branches or tags that upstream rewrote or deleted\n", s.RefsPreserved))
 	}
 
 	return sb.String()

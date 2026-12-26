@@ -181,9 +181,7 @@ func TestScrubStoredCredentialsRewritesAnOldRemote(t *testing.T) {
 			}
 			git(t, repo, "remote", "add", "origin", "https://alice:s3cret@example.com/acme/alpha.git")
 
-			if clean := scrubStoredCredentials(repo, "https://example.com/acme/alpha.git"); !clean {
-				t.Error("the remote was not reported as clean after the rewrite")
-			}
+			scrubStoredCredentials(repo, "https://example.com/acme/alpha.git")
 
 			if got := git(t, repo, "config", "--get", "remote.origin.url"); got != "https://example.com/acme/alpha.git" {
 				t.Errorf("remote url: got %q", got)
@@ -213,25 +211,11 @@ func TestScrubStoredCredentialsLeavesOtherRemotesAlone(t *testing.T) {
 		git(t, filepath.Dir(repo), "init", "--bare", repo)
 		git(t, repo, "remote", "add", "origin", remote)
 
-		if clean := scrubStoredCredentials(repo, "https://example.com/acme/alpha.git"); clean {
-			t.Errorf("%s was reported as the clean platform remote", remote)
-		}
+		scrubStoredCredentials(repo, "https://example.com/acme/alpha.git")
 
 		if got := git(t, repo, "config", "--get", "remote.origin.url"); got != remote {
 			t.Errorf("remote url: got %q, want %q", got, remote)
 		}
-	}
-}
-
-func TestScrubStoredCredentialsAcceptsTheCleanRemote(t *testing.T) {
-	requireGit(t)
-
-	repo := filepath.Join(t.TempDir(), "alpha.git")
-	git(t, filepath.Dir(repo), "init", "--bare", repo)
-	git(t, repo, "remote", "add", "origin", "https://example.com/acme/alpha.git")
-
-	if clean := scrubStoredCredentials(repo, "https://example.com/acme/alpha.git"); !clean {
-		t.Error("the clean platform remote was not accepted")
 	}
 }
 
@@ -247,9 +231,7 @@ func TestScrubStoredCredentialsNeverTouchesAnEnclosingRepository(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if clean := scrubStoredCredentials(inner, "https://example.com/acme/alpha.git"); clean {
-		t.Error("a directory that is not a repository was reported as clean")
-	}
+	scrubStoredCredentials(inner, "https://example.com/acme/alpha.git")
 
 	if got := git(t, outer, "config", "--get", "remote.origin.url"); got != "https://alice:s3cret@example.com/acme/outer.git" {
 		t.Errorf("the enclosing repository's remote was changed to %q", got)

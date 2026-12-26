@@ -20,6 +20,7 @@ type SyncStats struct {
 	WikisFailed   []string
 	IssuesSuccess int
 	IssuesFailed  []string
+	RefsPreserved int
 }
 
 var stats = &SyncStats{}
@@ -60,6 +61,12 @@ func RecordIssuesFailure(repoName string, err error) {
 	stats.IssuesFailed = append(stats.IssuesFailed, fmt.Sprintf("%s (Error: %v)", repoName, err))
 }
 
+func recordPreserved(count int) {
+	stats.mu.Lock()
+	defer stats.mu.Unlock()
+	stats.RefsPreserved += count
+}
+
 func LogRepoCount(count int, repoType string) {
 	logger.Info("Total ", repoType, " repositories: ", count)
 }
@@ -98,6 +105,10 @@ func LogSyncSummary(cfg *config.Config) bool {
 		logger.Errorf("%s", failedIssues)
 	}
 
+	if stats.RefsPreserved > 0 {
+		logger.Warnf("🛟 Rewrite protection: kept %d branches or tags that upstream rewrote or deleted, under %s", stats.RefsPreserved, rescueNamespace)
+	}
+
 	summary := &notification.SyncSummary{
 		ReposSuccess:  stats.ReposSuccess,
 		ReposFailed:   stats.ReposFailed,
@@ -105,6 +116,7 @@ func LogSyncSummary(cfg *config.Config) bool {
 		WikisFailed:   stats.WikisFailed,
 		IssuesSuccess: stats.IssuesSuccess,
 		IssuesFailed:  stats.IssuesFailed,
+		RefsPreserved: stats.RefsPreserved,
 	}
 
 	if err := notification.NotifyAll(&cfg.Notification, summary); err != nil {

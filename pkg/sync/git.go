@@ -100,33 +100,27 @@ func gitDir(repoPath string) string {
 	return repoPath
 }
 
-func scrubStoredCredentials(repoPath, cleanURL string) bool {
+func scrubStoredCredentials(repoPath, cleanURL string) {
 	dir := gitDir(repoPath)
 
 	output, err := exec.Command("git", "--git-dir", dir, "config", "--get", "remote.origin.url").Output()
 	if err != nil {
-		return false
+		return
 	}
 
-	storedURL := strings.TrimSpace(string(output))
-	if storedURL == cleanURL {
-		return true
-	}
-
-	stored, err := url.Parse(storedURL)
+	stored, err := url.Parse(strings.TrimSpace(string(output)))
 	if err != nil || stored.User == nil || (stored.Scheme != "http" && stored.Scheme != "https") {
-		return false
+		return
 	}
 
 	if _, hasPassword := stored.User.Password(); !hasPassword {
-		return false
+		return
 	}
 
 	if err := exec.Command("git", "--git-dir", dir, "remote", "set-url", "origin", cleanURL).Run(); err != nil {
 		logger.Warnf("Could not remove the stored credentials from %s: %v", repoPath, err)
-		return false
+		return
 	}
 
 	logger.Infof("Removed the access token that an older version stored in %s", repoPath)
-	return true
 }
