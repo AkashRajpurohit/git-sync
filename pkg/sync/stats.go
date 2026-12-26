@@ -12,59 +12,53 @@ import (
 	"github.com/AkashRajpurohit/git-sync/pkg/version"
 )
 
+type Content int
+
+const (
+	Repos Content = iota
+	Wikis
+	Issues
+	PullRequests
+	Releases
+	LFS
+)
+
 type SyncStats struct {
 	mu            sync.Mutex
-	ReposSuccess  int
-	ReposFailed   []string
-	WikisSuccess  int
-	WikisFailed   []string
-	IssuesSuccess int
-	IssuesFailed  []string
-	RefsPreserved int
+	sections      []notification.Section
+	refsPreserved int
 }
 
-var stats = &SyncStats{}
-
-func recordRepoSuccess() {
-	stats.mu.Lock()
-	defer stats.mu.Unlock()
-	stats.ReposSuccess++
+func newStats() *SyncStats {
+	return &SyncStats{sections: []notification.Section{
+		Repos:        {Title: "Repositories", Synced: "successfully synced", Noun: "repositories"},
+		Wikis:        {Title: "Wikis", Synced: "successfully synced", Noun: "wikis"},
+		Issues:       {Title: "Issues", Synced: "repositories' issues synced", Noun: "issues"},
+		PullRequests: {Title: "Pull requests", Synced: "repositories' pull requests synced", Noun: "pull requests", Optional: true},
+		Releases:     {Title: "Releases", Synced: "repositories' releases synced", Noun: "releases", Optional: true},
+		LFS:          {Title: "LFS", Synced: "repositories' LFS objects synced", Noun: "LFS syncs", Optional: true},
+	}}
 }
 
-func RecordRepoFailure(repoName string, err error) {
+var stats = newStats()
+
+func recordSuccess(content Content) {
 	stats.mu.Lock()
 	defer stats.mu.Unlock()
-	stats.ReposFailed = append(stats.ReposFailed, fmt.Sprintf("%s (Error: %v)", repoName, err))
+	stats.sections[content].Success++
 }
 
-func recordWikiSuccess() {
+func RecordFailure(content Content, name string, err error) {
 	stats.mu.Lock()
 	defer stats.mu.Unlock()
-	stats.WikisSuccess++
-}
-
-func recordWikiFailure(wikiName string, err error) {
-	stats.mu.Lock()
-	defer stats.mu.Unlock()
-	stats.WikisFailed = append(stats.WikisFailed, fmt.Sprintf("%s (Error: %v)", wikiName, err))
-}
-
-func recordIssuesSuccess() {
-	stats.mu.Lock()
-	defer stats.mu.Unlock()
-	stats.IssuesSuccess++
-}
-
-func RecordIssuesFailure(repoName string, err error) {
-	stats.mu.Lock()
-	defer stats.mu.Unlock()
-	stats.IssuesFailed = append(stats.IssuesFailed, fmt.Sprintf("%s (Error: %v)", repoName, err))
+	section := &stats.sections[content]
+	section.Failed = append(section.Failed, fmt.Sprintf("%s (Error: %v)", name, err))
 }
 
 func recordPreserved(count int) {
 	stats.mu.Lock()
 	defer stats.mu.Unlock()
-	stats.RefsPreserved += count
+	stats.refsPreserved += count
 }
 
 func LogRepoCount(count int, repoType string) {
@@ -72,51 +66,21 @@ func LogRepoCount(count int, repoType string) {
 }
 
 func LogSyncSummary(cfg *config.Config) bool {
-	logger.Infof("✅ Repositories: %d successfully synced", stats.ReposSuccess)
-	if len(stats.ReposFailed) > 0 {
-		failedRepos := []string{}
-		for _, repo := range stats.ReposFailed {
-			failedRepos = append(failedRepos, repo)
+	finished := stats
+	stats = newStats()
+
+	summary := &notification.SyncSummary{Sections: finished.sections, RefsPreserved: finished.refsPreserved}
+
+	for _, section := range summary.Shown() {
+		logger.Info(section.SuccessLine())
+		if len(section.Failed) > 0 {
+			logger.Error(section.FailureLine())
+			logger.Errorf("%s", section.Failed)
 		}
-
-		logger.Errorf("❌ Failed repositories: %d", len(failedRepos))
-		logger.Errorf("%s", failedRepos)
 	}
 
-	logger.Infof("✅ Wikis: %d successfully synced", stats.WikisSuccess)
-	if len(stats.WikisFailed) > 0 {
-		failedWikis := []string{}
-		for _, wiki := range stats.WikisFailed {
-			failedWikis = append(failedWikis, wiki)
-		}
-
-		logger.Errorf("❌ Failed wikis: %d", len(failedWikis))
-		logger.Errorf("%s", failedWikis)
-	}
-
-	logger.Infof("✅ Issues: %d repositories' issues synced", stats.IssuesSuccess)
-	if len(stats.IssuesFailed) > 0 {
-		failedIssues := []string{}
-		for _, issue := range stats.IssuesFailed {
-			failedIssues = append(failedIssues, issue)
-		}
-
-		logger.Errorf("❌ Failed issues: %d", len(failedIssues))
-		logger.Errorf("%s", failedIssues)
-	}
-
-	if stats.RefsPreserved > 0 {
-		logger.Warnf("🛟 Rewrite protection: kept %d branches or tags that upstream rewrote or deleted, under %s", stats.RefsPreserved, rescueNamespace)
-	}
-
-	summary := &notification.SyncSummary{
-		ReposSuccess:  stats.ReposSuccess,
-		ReposFailed:   stats.ReposFailed,
-		WikisSuccess:  stats.WikisSuccess,
-		WikisFailed:   stats.WikisFailed,
-		IssuesSuccess: stats.IssuesSuccess,
-		IssuesFailed:  stats.IssuesFailed,
-		RefsPreserved: stats.RefsPreserved,
+	if finished.refsPreserved > 0 {
+		logger.Warnf("%s, under %s", summary.PreservedLine(), rescueNamespace)
 	}
 
 	if err := notification.NotifyAll(&cfg.Notification, summary); err != nil {
@@ -130,21 +94,16 @@ func LogSyncSummary(cfg *config.Config) bool {
 		"include_wiki":   cfg.IncludeWiki,
 		"include_issues": cfg.IncludeIssues,
 		"include_forks":  cfg.IncludeForks,
-		"repos_success":  stats.ReposSuccess,
-		"repos_failed":   len(stats.ReposFailed),
-		"wikis_success":  stats.WikisSuccess,
-		"wikis_failed":   len(stats.WikisFailed),
-		"issues_success": stats.IssuesSuccess,
-		"issues_failed":  len(stats.IssuesFailed),
+		"repos_success":  finished.sections[Repos].Success,
+		"repos_failed":   len(finished.sections[Repos].Failed),
+		"wikis_success":  finished.sections[Wikis].Success,
+		"wikis_failed":   len(finished.sections[Wikis].Failed),
+		"issues_success": finished.sections[Issues].Success,
+		"issues_failed":  len(finished.sections[Issues].Failed),
 		"app_version":    version.Version,
 		"os":             runtime.GOOS,
 		"arch":           runtime.GOARCH,
 	})
 
-	failed := summary.HasFailures()
-
-	// Reset stats for next sync
-	stats = &SyncStats{}
-
-	return failed
+	return summary.HasFailures()
 }

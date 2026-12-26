@@ -65,6 +65,7 @@ type Config struct {
 	IncludeForks  bool               `mapstructure:"include_forks"`
 	IncludeWiki   bool               `mapstructure:"include_wiki"`
 	IncludeIssues bool               `mapstructure:"include_issues"`
+	IncludeLFS    bool               `mapstructure:"include_lfs"`
 	BackupDir     string             `mapstructure:"backup_dir"`
 	Workspace     string             `mapstructure:"workspace"`
 	Cron          string             `mapstructure:"cron"`
@@ -166,6 +167,7 @@ func SaveConfig(config Config, cfgFile string) error {
 	viper.Set("include_forks", config.IncludeForks)
 	viper.Set("include_wiki", config.IncludeWiki)
 	viper.Set("include_issues", config.IncludeIssues)
+	viper.Set("include_lfs", config.IncludeLFS)
 	viper.Set("backup_dir", config.BackupDir)
 	viper.Set("platform", config.Platform)
 	viper.Set("server", config.Server)
@@ -198,6 +200,7 @@ func GetInitialConfig() Config {
 		IncludeForks:  false,
 		IncludeWiki:   true,
 		IncludeIssues: false,
+		IncludeLFS:    false,
 		Workspace:     "",
 		Cron:          "",
 		BackupDir:     GetBackupDir(""),

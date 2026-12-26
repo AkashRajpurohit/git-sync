@@ -84,6 +84,12 @@ var rootCmd = &cobra.Command{
 			logger.Fatalf("Error validating config: %s", err)
 		}
 
+		if cfg.IncludeLFS {
+			if err := gitSync.EnableLFS(); err != nil {
+				logger.Fatal(err)
+			}
+		}
+
 		telemetry.Init(cfg.Telemetry)
 		defer telemetry.Close()
 
@@ -161,14 +167,14 @@ func runSync(cfg config.Config, platformClient client.Client) bool {
 	if platformClient != nil {
 		if err := platformClient.Sync(cfg); err != nil {
 			logger.Errorf("Error syncing platform repositories: %s", err)
-			gitSync.RecordRepoFailure(fmt.Sprintf("%s repositories", cfg.Platform), err)
+			gitSync.RecordFailure(gitSync.Repos, fmt.Sprintf("%s repositories", cfg.Platform), err)
 		}
 	}
 
 	if len(cfg.RawGitURLs) > 0 {
 		if err := raw.NewRawClient().Sync(cfg); err != nil {
 			logger.Errorf("Error syncing raw repositories: %s", err)
-			gitSync.RecordRepoFailure("raw repositories", err)
+			gitSync.RecordFailure(gitSync.Repos, "raw repositories", err)
 		}
 	}
 

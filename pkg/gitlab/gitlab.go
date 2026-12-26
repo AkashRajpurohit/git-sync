@@ -56,7 +56,7 @@ func (c *GitlabClient) Sync(cfg config.Config) error {
 			allIssues, err := c.fetchIssues(project.ID, since, hasPrevSync)
 			if err != nil {
 				logger.Errorf("Failed to fetch issues for %s/%s: %v", project.Namespace.FullPath, project.Path, err)
-				gitSync.RecordIssuesFailure(fmt.Sprintf("%s/%s", project.Namespace.FullPath, project.Path), err)
+				gitSync.RecordFailure(gitSync.Issues, fmt.Sprintf("%s/%s", project.Namespace.FullPath, project.Path), err)
 			} else {
 				gitSync.SyncIssues(project.Namespace.FullPath, project.Path, allIssues, cfg)
 			}

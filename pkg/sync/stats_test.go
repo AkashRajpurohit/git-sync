@@ -16,12 +16,12 @@ func TestMain(m *testing.M) {
 func TestLogSyncSummaryReportsFailuresOnce(t *testing.T) {
 	cfg := &config.Config{}
 
-	recordRepoSuccess()
+	recordSuccess(Repos)
 	if failed := LogSyncSummary(cfg); failed {
 		t.Error("a run without failures was reported as failed")
 	}
 
-	RecordIssuesFailure("acme/alpha", os.ErrDeadlineExceeded)
+	RecordFailure(Issues, "acme/alpha", os.ErrDeadlineExceeded)
 	if failed := LogSyncSummary(cfg); !failed {
 		t.Error("a failed issue fetch did not fail the run")
 	}

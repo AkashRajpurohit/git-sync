@@ -19,8 +19,8 @@ func newUpstream(t *testing.T) *upstream {
 	t.Helper()
 	requireGit(t)
 
-	stats = &SyncStats{}
-	t.Cleanup(func() { stats = &SyncStats{} })
+	stats = newStats()
+	t.Cleanup(func() { stats = newStats() })
 
 	u := &upstream{t: t, dir: filepath.Join(t.TempDir(), "upstream")}
 	git(t, filepath.Dir(u.dir), "init", "-q", "-b", "main", u.dir)
@@ -76,8 +76,8 @@ func (b *backup) sync() {
 
 	cloneOrUpdate("repo", "acme/alpha", b.path, b.remote, nil, b.cfg)
 
-	if len(stats.ReposFailed) > 0 {
-		b.t.Fatalf("the sync failed: %v", stats.ReposFailed)
+	if len(stats.sections[Repos].Failed) > 0 {
+		b.t.Fatalf("the sync failed: %v", stats.sections[Repos].Failed)
 	}
 }
 
@@ -86,12 +86,12 @@ func (b *backup) syncExpectingFailure() string {
 
 	cloneOrUpdate("repo", "acme/alpha", b.path, b.remote, nil, b.cfg)
 
-	if len(stats.ReposFailed) != 1 {
-		b.t.Fatalf("failed repositories: got %v, want exactly one", stats.ReposFailed)
+	if len(stats.sections[Repos].Failed) != 1 {
+		b.t.Fatalf("failed repositories: got %v, want exactly one", stats.sections[Repos].Failed)
 	}
 
-	failure := stats.ReposFailed[0]
-	stats = &SyncStats{}
+	failure := stats.sections[Repos].Failed[0]
+	stats = newStats()
 
 	return failure
 }
@@ -166,8 +166,8 @@ func TestBareBackupKeepsAForcePushedBranch(t *testing.T) {
 			}
 			assertRescued(t, b.rescued(), map[string]string{"heads/main": old})
 
-			if stats.RefsPreserved != 1 {
-				t.Errorf("preserved refs counted: got %d, want 1", stats.RefsPreserved)
+			if stats.refsPreserved != 1 {
+				t.Errorf("preserved refs counted: got %d, want 1", stats.refsPreserved)
 			}
 		})
 	}
@@ -365,8 +365,8 @@ func TestAStalePendingSnapshotDoesNotFailTheSync(t *testing.T) {
 
 func TestUpdateRefusesADirectoryThatIsNotARepository(t *testing.T) {
 	requireGit(t)
-	stats = &SyncStats{}
-	t.Cleanup(func() { stats = &SyncStats{} })
+	stats = newStats()
+	t.Cleanup(func() { stats = newStats() })
 
 	u := newUpstream(t)
 

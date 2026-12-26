@@ -60,7 +60,7 @@ func (c *GitHubClient) Sync(cfg config.Config) error {
 			allIssues, err := c.fetchIssues(owner, repoName, since, hasPrevSync)
 			if err != nil {
 				logger.Errorf("Failed to fetch issues for %s/%s: %v", owner, repoName, err)
-				gitSync.RecordIssuesFailure(fmt.Sprintf("%s/%s", owner, repoName), err)
+				gitSync.RecordFailure(gitSync.Issues, fmt.Sprintf("%s/%s", owner, repoName), err)
 			} else {
 				gitSync.SyncIssues(owner, repoName, allIssues, cfg)
 			}

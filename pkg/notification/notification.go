@@ -12,49 +12,68 @@ type NotificationProvider interface {
 	Send(title, message string) error
 }
 
+type Section struct {
+	Title    string
+	Synced   string
+	Noun     string
+	Optional bool
+	Success  int
+	Failed   []string
+}
+
+func (s Section) SuccessLine() string {
+	return fmt.Sprintf("✅ %s: %d %s", s.Title, s.Success, s.Synced)
+}
+
+func (s Section) FailureLine() string {
+	return fmt.Sprintf("❌ Failed %s: %d", s.Noun, len(s.Failed))
+}
+
 type SyncSummary struct {
-	ReposSuccess  int
-	ReposFailed   []string
-	WikisSuccess  int
-	WikisFailed   []string
-	IssuesSuccess int
-	IssuesFailed  []string
+	Sections      []Section
 	RefsPreserved int
 }
 
+func (s *SyncSummary) Shown() []Section {
+	var shown []Section
+	for _, section := range s.Sections {
+		if !section.Optional || section.Success > 0 || len(section.Failed) > 0 {
+			shown = append(shown, section)
+		}
+	}
+
+	return shown
+}
+
 func (s *SyncSummary) HasFailures() bool {
-	return len(s.ReposFailed) > 0 || len(s.WikisFailed) > 0 || len(s.IssuesFailed) > 0
+	for _, section := range s.Sections {
+		if len(section.Failed) > 0 {
+			return true
+		}
+	}
+
+	return false
+}
+
+func (s *SyncSummary) PreservedLine() string {
+	return fmt.Sprintf("🛟 Rewrite protection: kept %d branches or tags that upstream rewrote or deleted", s.RefsPreserved)
 }
 
 func (s *SyncSummary) FormatMessage() string {
 	var sb strings.Builder
 
-	sb.WriteString(fmt.Sprintf("✅ Repositories: %d successfully synced\n", s.ReposSuccess))
-	if len(s.ReposFailed) > 0 {
-		sb.WriteString(fmt.Sprintf("❌ Failed repositories: %d\n", len(s.ReposFailed)))
-		for _, repo := range s.ReposFailed {
-			sb.WriteString(fmt.Sprintf("- %s\n", repo))
-		}
-	}
-
-	sb.WriteString(fmt.Sprintf("✅ Wikis: %d successfully synced\n", s.WikisSuccess))
-	if len(s.WikisFailed) > 0 {
-		sb.WriteString(fmt.Sprintf("❌ Failed wikis: %d\n", len(s.WikisFailed)))
-		for _, wiki := range s.WikisFailed {
-			sb.WriteString(fmt.Sprintf("- %s\n", wiki))
-		}
-	}
-
-	sb.WriteString(fmt.Sprintf("✅ Issues: %d repositories' issues synced\n", s.IssuesSuccess))
-	if len(s.IssuesFailed) > 0 {
-		sb.WriteString(fmt.Sprintf("❌ Failed issues: %d\n", len(s.IssuesFailed)))
-		for _, issue := range s.IssuesFailed {
-			sb.WriteString(fmt.Sprintf("- %s\n", issue))
+	for _, section := range s.Shown() {
+		sb.WriteString(section.SuccessLine() + "\n")
+		if len(section.Failed) > 0 {
+			sb.WriteString(section.FailureLine() + "\n")
+			for _, failure := range section.Failed {
+				sb.WriteString(fmt.Sprintf("- %s\n", failure))
+			}
 		}
 	}
 
 	if s.RefsPreserved > 0 {
-		sb.WriteString(fmt.Sprintf("🛟 Rewrite protection: kept %d branches or tags that upstream rewrote or deleted\n", s.RefsPreserved))
+		sb.WriteString(s.PreservedLine() + "\n")
 	}
 
 	return sb.String()

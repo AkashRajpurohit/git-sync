@@ -145,7 +145,7 @@ func checkoutLatest(repoPath, repoURL, cloneType string, auth *gitAuth) error {
 	dir := gitDir(repoPath)
 
 	if cloneType == "shallow" {
-		return resetTo(repoPath, "FETCH_HEAD")
+		return resetTo(repoPath, "FETCH_HEAD", auth)
 	}
 
 	head, err := gitOutput(dir, "symbolic-ref", "-q", "HEAD")
@@ -156,7 +156,7 @@ func checkoutLatest(repoPath, repoURL, cloneType string, auth *gitAuth) error {
 	}
 
 	if _, err := gitOutput(dir, "rev-parse", "--verify", "-q", "refs/remotes/origin/"+branch); err == nil {
-		return resetTo(repoPath, "refs/remotes/origin/"+branch)
+		return resetTo(repoPath, "refs/remotes/origin/"+branch, auth)
 	}
 
 	output, err := runGit(gitCommand(auth, "ls-remote", "--symref", repoURL, "HEAD"))
@@ -169,11 +169,11 @@ func checkoutLatest(repoPath, repoURL, cloneType string, auth *gitAuth) error {
 		return nil
 	}
 
-	_, err = runGit(gitCommand(nil, "-C", repoPath, "checkout", "-q", "--no-overwrite-ignore", "-B", defaultBranch, "refs/remotes/origin/"+defaultBranch))
+	_, err = runGit(gitCommand(auth, "-C", repoPath, "checkout", "-q", "--no-overwrite-ignore", "-B", defaultBranch, "refs/remotes/origin/"+defaultBranch))
 	return err
 }
 
-func resetTo(repoPath, target string) error {
+func resetTo(repoPath, target string, auth *gitAuth) error {
 	dir := gitDir(repoPath)
 
 	wanted, err := gitOutput(dir, "rev-parse", "--verify", "-q", target+"^{commit}")
@@ -194,7 +194,7 @@ func resetTo(repoPath, target string) error {
 		return fmt.Errorf("%s has uncommitted changes to tracked files, which an update would overwrite. Commit them or discard them with `git reset --hard`", repoPath)
 	}
 
-	if _, err := runGit(gitCommand(nil, "-C", repoPath, "reset", "--keep", wanted)); err != nil {
+	if _, err := runGit(gitCommand(auth, "-C", repoPath, "reset", "--keep", wanted)); err != nil {
 		return fmt.Errorf("could not update the working tree of %s without overwriting files in it: %w", repoPath, err)
 	}
 
@@ -242,12 +242,15 @@ func cloneOrUpdate(kind, label, repoPath, repoURL string, auth *gitAuth, config 
 
 		if err != nil {
 			logger.Errorf("Failed to clone %s %s: %v", kind, label, err)
-			RecordRepoFailure(label, err)
+			RecordFailure(Repos, label, err)
 			return
 		}
 
 		logger.Infof("Cloned %s: %s", kind, label)
-		recordRepoSuccess()
+		recordSuccess(Repos)
+		if config.IncludeLFS {
+			syncLFS(label, repoPath, repoURL, auth, config)
+		}
 		return
 	}
 
@@ -260,12 +263,15 @@ func cloneOrUpdate(kind, label, repoPath, repoURL string, auth *gitAuth, config 
 
 	if err := updateRepo(label, repoPath, repoURL, config.CloneType, auth, config); err != nil {
 		logger.Errorf("Failed to update %s %s: %v", kind, label, err)
-		RecordRepoFailure(label, err)
+		RecordFailure(Repos, label, err)
 		return
 	}
 
 	logger.Infof("Updated %s: %s", kind, label)
-	recordRepoSuccess()
+	recordSuccess(Repos)
+	if config.IncludeLFS {
+		syncLFS(label, repoPath, repoURL, auth, config)
+	}
 }
 
 func SyncWiki(repoOwner, repoName string, config config.Config) {
@@ -293,7 +299,7 @@ func SyncWiki(repoOwner, repoName string, config config.Config) {
 
 		if err != nil && !wikiNotFound {
 			logger.Errorf("Failed to clone wiki %s: %v", repoFullName, err)
-			recordWikiFailure(repoFullName, err)
+			RecordFailure(Wikis, repoFullName, err)
 			return
 		}
 
@@ -301,7 +307,7 @@ func SyncWiki(repoOwner, repoName string, config config.Config) {
 			logger.Warnf("The wiki for repository %s does not exist. Please check your repository settings and make sure that either wiki is disabled if it is not being used or create a wiki page to start with.", repoFullName)
 		} else {
 			logger.Info("Cloned wiki: ", repoFullName)
-			recordWikiSuccess()
+			recordSuccess(Wikis)
 		}
 	} else {
 		logger.Info("Updating wiki: ", repoFullName)
@@ -310,12 +316,12 @@ func SyncWiki(repoOwner, repoName string, config config.Config) {
 
 		if err := updateRepo("wiki "+repoFullName, repoWikiPath, repoWikiURL, "full", platformAuth(config), config); err != nil {
 			logger.Errorf("Failed to update wiki %s: %v", repoFullName, err)
-			recordWikiFailure(repoFullName, err)
+			RecordFailure(Wikis, repoFullName, err)
 			return
 		}
 
 		logger.Info("Updated wiki: ", repoFullName)
-		recordWikiSuccess()
+		recordSuccess(Wikis)
 	}
 }
 
@@ -329,10 +335,10 @@ func SyncIssues(repoOwner, repoName string, allIssues []issues.Issue, cfg config
 
 	if err != nil {
 		logger.Errorf("Failed to sync issues for %s: %v", repoFullName, err)
-		RecordIssuesFailure(repoFullName, err)
+		RecordFailure(Issues, repoFullName, err)
 		return
 	}
 
 	logger.Infof("Synced %d issues for %s", len(allIssues), repoFullName)
-	recordIssuesSuccess()
+	recordSuccess(Issues)
 }

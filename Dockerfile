@@ -28,7 +28,8 @@ WORKDIR /opt/go
 LABEL maintainer="AkashRajpurohit <me@akashrajpurohit.com>"
 
 # Install git since it's required for the application
-RUN apk add --no-cache git su-exec
+RUN apk add --no-cache git git-lfs openssh-client su-exec \
+  && git lfs uninstall --system --skip-repo
 
 RUN mkdir -p /git-sync /backups
 
