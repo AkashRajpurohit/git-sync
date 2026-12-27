@@ -1,10 +1,14 @@
 [Unit]
 Description=Git Sync Service
-After=network.target
+Wants=network-online.target
+After=network-online.target
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/git-sync --config ~/.config/git-sync/config.yaml --cron 10 * * * *
+User=your-user
+ExecStart=/usr/local/bin/git-sync --cron "0 0 * * *"
+Restart=on-failure
+RestartSec=30
 
 [Install]
 WantedBy=multi-user.target
