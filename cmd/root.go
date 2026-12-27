@@ -26,7 +26,10 @@ var (
 	cron      string
 )
 
-var errSyncFailed = errors.New("the sync finished with failures")
+var (
+	errSyncFailed    = errors.New("the sync finished with failures")
+	errConfigCreated = errors.New("nothing was backed up, because there was no config file. Fill in the new one and run git-sync again")
+)
 
 var rootCmd = &cobra.Command{
 	Use:           "git-sync",
@@ -50,7 +53,7 @@ var rootCmd = &cobra.Command{
 			}
 			logger.Infof("Created new config file at: %s", configPath)
 			logger.Info("Please update the configuration according to your needs. See: https://github.com/AkashRajpurohit/git-sync/wiki/Configuration")
-			return nil
+			return errConfigCreated
 		}
 
 		// Load existing config

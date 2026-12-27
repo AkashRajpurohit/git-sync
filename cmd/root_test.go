@@ -3,6 +3,7 @@ package cmd
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/AkashRajpurohit/git-sync/pkg/config"
@@ -49,5 +50,22 @@ func TestRunSyncFailsWhenTheRepositoryListCannotBeRead(t *testing.T) {
 
 	if failed := runSync(config.Config{Platform: "github"}, &fakeClient{}); failed {
 		t.Error("the failure carried over into the next run")
+	}
+}
+
+func TestMissingConfigIsCreatedAndReportedAsFailure(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	rootCmd.SetArgs([]string{"--config", path, "--log-level", "fatal"})
+	t.Cleanup(func() {
+		rootCmd.SetArgs(nil)
+		cfgFile = ""
+		logLevel = "info"
+	})
+
+	if err := rootCmd.Execute(); !errors.Is(err, errConfigCreated) {
+		t.Errorf("a run without a config file: got %v, want %v", err, errConfigCreated)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Errorf("the config file was not created: %v", err)
 	}
 }
