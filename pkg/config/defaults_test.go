@@ -58,16 +58,68 @@ func TestSetSensibleDefaults(t *testing.T) {
 			},
 		},
 		{
-			name: "Forgejo platform defaults",
+			name: "Forgejo has no default server",
 			cfg: Config{
 				Platform: "forgejo",
 			},
 			expected: Config{
 				Platform: "forgejo",
 				Server: Server{
-					Domain:   "v9.next.forgejo.org",
+					Domain:   "",
 					Protocol: "https",
 				},
+				CloneType:   "bare",
+				Concurrency: 5,
+			},
+		},
+		{
+			name: "Own server without a protocol",
+			cfg: Config{
+				Platform: "gitlab",
+				Server:   Server{Domain: "git.example.com"},
+			},
+			expected: Config{
+				Platform:    "gitlab",
+				Server:      Server{Domain: "git.example.com", Protocol: "https"},
+				CloneType:   "bare",
+				Concurrency: 5,
+			},
+		},
+		{
+			name: "GitHub is always github.com",
+			cfg: Config{
+				Platform: "github",
+				Server:   Server{Domain: "git.example.com"},
+			},
+			expected: Config{
+				Platform:    "github",
+				Server:      Server{Domain: "github.com", Protocol: "https"},
+				CloneType:   "bare",
+				Concurrency: 5,
+			},
+		},
+		{
+			name: "Bitbucket is always bitbucket.org",
+			cfg: Config{
+				Platform: "bitbucket",
+				Server:   Server{Domain: "git.example.com"},
+			},
+			expected: Config{
+				Platform:    "bitbucket",
+				Server:      Server{Domain: "bitbucket.org", Protocol: "https"},
+				CloneType:   "bare",
+				Concurrency: 5,
+			},
+		},
+		{
+			name: "The public server is always reached over https",
+			cfg: Config{
+				Platform: "gitea",
+				Server:   Server{Protocol: "http"},
+			},
+			expected: Config{
+				Platform:    "gitea",
+				Server:      Server{Domain: "gitea.com", Protocol: "https"},
 				CloneType:   "bare",
 				Concurrency: 5,
 			},

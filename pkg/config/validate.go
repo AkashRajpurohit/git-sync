@@ -75,6 +75,10 @@ func ValidateConfig(cfg Config) error {
 		}
 	}
 
+	if cfg.Platform == "forgejo" && cfg.HasPlatformLogin() && len(cfg.Tokens) > 0 && cfg.Server.Domain == "" {
+		return fmt.Errorf("server.domain is required for forgejo, because there is no default server. Set it to the address of yours, for example codeberg.org")
+	}
+
 	// If there are no raw git URLs, validate platform-specific configuration
 	if len(cfg.RawGitURLs) == 0 {
 		// Username is required for platform-specific sync

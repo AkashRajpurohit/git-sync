@@ -358,6 +358,52 @@ func TestValidateConfig(t *testing.T) {
 	}
 }
 
+func TestValidateConfigNeedsAServerForForgejo(t *testing.T) {
+	cfg := Config{
+		Platform:    "forgejo",
+		Username:    "user",
+		Tokens:      []string{"token"},
+		BackupDir:   "/backups",
+		CloneType:   "bare",
+		Concurrency: 5,
+	}
+
+	for name, urls := range map[string][]string{
+		"account only":          nil,
+		"account with raw URLs": {"https://example.com/owner/repo.git"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cfg := cfg
+			cfg.RawGitURLs = urls
+			SetSensibleDefaults(&cfg)
+			if err := ValidateConfig(cfg); err == nil || !strings.Contains(err.Error(), "server.domain is required") {
+				t.Errorf("without a server: got %v", err)
+			}
+
+			cfg.Server.Domain = "codeberg.org"
+			if err := ValidateConfig(cfg); err != nil {
+				t.Errorf("with a server: got %v", err)
+			}
+		})
+	}
+}
+
+func TestValidateConfigAcceptsRawURLsWithoutAForgejoServer(t *testing.T) {
+	cfg := Config{
+		Platform:    "forgejo",
+		Username:    "user",
+		BackupDir:   "/backups",
+		CloneType:   "bare",
+		Concurrency: 5,
+		RawGitURLs:  []string{"https://example.com/owner/repo.git"},
+	}
+
+	SetSensibleDefaults(&cfg)
+	if err := ValidateConfig(cfg); err != nil {
+		t.Errorf("raw URLs without a token: got %v", err)
+	}
+}
+
 func TestValidateConfigRejectsAnUnknownHomeFolder(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the home folder is not read from HOME on windows")

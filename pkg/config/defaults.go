@@ -2,32 +2,22 @@ package config
 
 import "github.com/AkashRajpurohit/git-sync/pkg/logger"
 
+var defaultDomains = map[string]string{
+	"github":    "github.com",
+	"gitlab":    "gitlab.com",
+	"bitbucket": "bitbucket.org",
+	"gitea":     "gitea.com",
+}
+
 func SetSensibleDefaults(cfg *Config) {
-	if cfg.Platform != "" && (cfg.Server.Domain == "" || cfg.Server.Protocol == "") {
-		if cfg.Platform == "github" {
-			cfg.Server.Domain = "github.com"
-			cfg.Server.Protocol = "https"
-		}
+	cloudOnly := cfg.Platform == "github" || cfg.Platform == "bitbucket"
+	incomplete := cfg.Server.Domain == "" || (cloudOnly && cfg.Server.Protocol == "")
+	if domain := defaultDomains[cfg.Platform]; incomplete && domain != "" {
+		cfg.Server = Server{Domain: domain, Protocol: "https"}
+	}
 
-		if cfg.Platform == "gitlab" {
-			cfg.Server.Domain = "gitlab.com"
-			cfg.Server.Protocol = "https"
-		}
-
-		if cfg.Platform == "bitbucket" {
-			cfg.Server.Domain = "bitbucket.org"
-			cfg.Server.Protocol = "https"
-		}
-
-		if cfg.Platform == "forgejo" {
-			cfg.Server.Domain = "v9.next.forgejo.org"
-			cfg.Server.Protocol = "https"
-		}
-
-		if cfg.Platform == "gitea" {
-			cfg.Server.Domain = "gitea.com"
-			cfg.Server.Protocol = "https"
-		}
+	if cfg.Platform != "" && cfg.Server.Protocol == "" {
+		cfg.Server.Protocol = "https"
 	}
 
 	if cfg.Platform == "bitbucket" && cfg.Email == "" && len(cfg.RawGitURLs) == 0 {
