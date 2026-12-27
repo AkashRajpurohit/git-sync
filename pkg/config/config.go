@@ -87,11 +87,20 @@ func (c Config) HasPlatformLogin() bool {
 }
 
 func expandPath(path string) string {
-	if strings.HasPrefix(path, "~/") {
-		homeDir, _ := os.UserHomeDir()
-		return filepath.Join(homeDir, path[2:])
+	if !startsInHomeFolder(path) {
+		return path
 	}
-	return path
+
+	homeDir, err := os.UserHomeDir()
+	if err != nil {
+		return path
+	}
+
+	return filepath.Join(homeDir, path[1:])
+}
+
+func startsInHomeFolder(path string) bool {
+	return path == "~" || strings.HasPrefix(path, "~/")
 }
 
 func GetDefaultConfigDir() string {
@@ -149,6 +158,8 @@ func LoadConfig(cfgFile string) (Config, error) {
 	if err != nil {
 		return config, NewInvalidConfigError(fmt.Sprintf("failed to parse config file: %v.", err))
 	}
+
+	config.BackupDir = expandPath(config.BackupDir)
 
 	return config, nil
 }

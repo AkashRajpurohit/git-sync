@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/AkashRajpurohit/git-sync/pkg/logger"
+	"github.com/spf13/viper"
 )
 
 func TestSaveConfigKeepsTheFilePrivate(t *testing.T) {
@@ -88,5 +89,38 @@ func TestSaveConfigWritesKeysThatLoadBack(t *testing.T) {
 	}
 	if !loaded.Notification.OnlyFailures {
 		t.Errorf("notification.only_failures after a save and load: got false\n%s", written)
+	}
+}
+
+func TestLoadConfigExpandsTheHomeFolderInBackupDir(t *testing.T) {
+	logger.InitLogger("fatal")
+
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Skip("no home folder")
+	}
+
+	absolute := filepath.Join(t.TempDir(), "backups")
+	tests := map[string]string{
+		"~/git-backups": filepath.Join(home, "git-backups"),
+		"~":             home,
+		"~other/backup": "~other/backup",
+		absolute:        absolute,
+	}
+
+	for written, want := range tests {
+		viper.Reset()
+		path := filepath.Join(t.TempDir(), "config.yaml")
+		if err := os.WriteFile(path, []byte("backup_dir: '"+written+"'\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		loaded, err := LoadConfig(path)
+		if err != nil {
+			t.Fatalf("LoadConfig returned an error: %v", err)
+		}
+		if loaded.BackupDir != want {
+			t.Errorf("backup_dir %q: got %q, want %q", written, loaded.BackupDir, want)
+		}
 	}
 }

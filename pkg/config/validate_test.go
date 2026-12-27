@@ -1,6 +1,8 @@
 package config
 
 import (
+	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -353,5 +355,25 @@ func TestValidateConfig(t *testing.T) {
 				t.Errorf("ValidateConfig() error = %v, wantErr %v", err, tt.wantErr)
 			}
 		})
+	}
+}
+
+func TestValidateConfigRejectsAnUnknownHomeFolder(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the home folder is not read from HOME on windows")
+	}
+
+	t.Setenv("HOME", "")
+
+	cfg := Config{
+		BackupDir:   expandPath("~/git-backups"),
+		CloneType:   "bare",
+		Concurrency: 5,
+		RawGitURLs:  []string{"https://example.com/owner/repo.git"},
+	}
+
+	SetSensibleDefaults(&cfg)
+	if err := ValidateConfig(cfg); err == nil || !strings.Contains(err.Error(), "home folder") {
+		t.Errorf("without a home folder: got %v", err)
 	}
 }

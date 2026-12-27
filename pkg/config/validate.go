@@ -42,6 +42,10 @@ func ValidateConfig(cfg Config) error {
 		return fmt.Errorf("backup directory cannot be empty")
 	}
 
+	if startsInHomeFolder(cfg.BackupDir) {
+		return fmt.Errorf("backup directory %s starts with ~, but your home folder could not be found. Set HOME or use a full path", cfg.BackupDir)
+	}
+
 	// Validate clone type (required for all cases)
 	if cfg.CloneType != "bare" && cfg.CloneType != "full" && cfg.CloneType != "mirror" && cfg.CloneType != "shallow" {
 		return fmt.Errorf("clone_type can only be `bare`, `full`, `mirror` or `shallow`")
