@@ -11,7 +11,7 @@
     <br />
     <a target="_blank" href="https://github.com/AkashRajpurohit/git-sync/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/AkashRajpurohit/git-sync?style=flat" /></a>
     <a target="_blank" href="https://github.com/AkashRajpurohit/git-sync/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/AkashRajpurohit/git-sync/total" /></a>
-    <a href="#-contributors"><img alt="All Contributors" src="https://img.shields.io/github/all-contributors/AkashRajpurohit/git-sync?color=1f85bf" /></a>
+    <a href="#%E2%80%8D-contributors"><img alt="All Contributors" src="https://img.shields.io/github/all-contributors/AkashRajpurohit/git-sync?color=1f85bf" /></a>
     <img alt="Visitors" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fvc.akashrajpurohit.com%2Fc%2Fakash~git-sync&query=count&style=flat&logo=github&label=Visitors&color=066da5" />
     <br />
     <a target="_blank" href="https://ko-fi.com/akashrajpurohit"><img alt="Support on Ko-fi" src="https://img.shields.io/badge/Ko--fi-F16061?style=flat&logo=ko-fi&logoColor=white" /></a>
