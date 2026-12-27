@@ -4,16 +4,18 @@
 <div align="center" width="100%">
     <h2>🔄 git-sync</h2>
     <p>A simple tool to backup and sync your git repositories</p>
-    <a target="_blank" href="https://github.com/AkashRajpurohit/git-sync/actions"><img src="https://github.com/AkashRajpurohit/git-sync/actions/workflows/release.yml/badge.svg?event=push" /></a>
-    <a href="https://goreportcard.com/report/github.com/AkashRajpurohit/git-sync"><img alt="Go Report Card" src="https://goreportcard.com/badge/github.com/AkashRajpurohit/git-sync">
-    <a target="_blank" href="https://github.com/AkashRajpurohit/git-sync/releases"><img src="https://img.shields.io/github/downloads/AkashRajpurohit/git-sync/total" /></a>
-    <img alt="Visitors" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fvc.akashrajpurohit.com%2Fc%2Fakash~git-sync&query=count&style=flat&logo=github&label=Visitors&color=066da5">
-    <a target="_blank" href="https://github.com/AkashRajpurohit/git-sync/releases"><img src="https://img.shields.io/github/go-mod/go-version/AkashRajpurohit/git-sync?filename=go.mod" /></a>
-    <a target="_blank" href="https://ko-fi.com/akashrajpurohit"><img src="https://img.shields.io/badge/Ko--fi-F16061?style=flat-square&logo=ko-fi&logoColor=white" /></a>
-    <a target="_blank" href="https://akashrajpurohit.com/sponsors/?ref=git-sync"><img src="https://img.shields.io/badge/Sponsor-AkashRajpurohit-F16061?style=flat-square&logoColor=white" /></a>
-    <a target="_blank" href="https://github.com/AkashRajpurohit/git-sync/releases"><img src="https://img.shields.io/github/v/release/AkashRajpurohit/git-sync?display_name=tag" /></a>
-    <a href="#-contributors"><img alt="All Contributors" src="https://img.shields.io/github/all-contributors/AkashRajpurohit/git-sync?color=1f85bf"></a>
-    <a target="_blank" href="https://github.com/AkashRajpurohit/git-sync"><img src="https://img.shields.io/github/stars/AkashRajpurohit/git-sync" /></a>
+    <a target="_blank" href="https://github.com/AkashRajpurohit/git-sync/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/AkashRajpurohit/git-sync?display_name=tag" /></a>
+    <a target="_blank" href="https://github.com/AkashRajpurohit/git-sync/actions/workflows/ci.yml"><img alt="Tests" src="https://img.shields.io/github/actions/workflow/status/AkashRajpurohit/git-sync/ci.yml?branch=main&label=tests" /></a>
+    <a target="_blank" href="https://github.com/AkashRajpurohit/git-sync/blob/main/go.mod"><img alt="Go version" src="https://img.shields.io/github/go-mod/go-version/AkashRajpurohit/git-sync?filename=go.mod" /></a>
+    <a target="_blank" href="https://github.com/AkashRajpurohit/git-sync/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/github/license/AkashRajpurohit/git-sync" /></a>
+    <br />
+    <a target="_blank" href="https://github.com/AkashRajpurohit/git-sync/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/AkashRajpurohit/git-sync?style=flat" /></a>
+    <a target="_blank" href="https://github.com/AkashRajpurohit/git-sync/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/AkashRajpurohit/git-sync/total" /></a>
+    <a href="#-contributors"><img alt="All Contributors" src="https://img.shields.io/github/all-contributors/AkashRajpurohit/git-sync?color=1f85bf" /></a>
+    <img alt="Visitors" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fvc.akashrajpurohit.com%2Fc%2Fakash~git-sync&query=count&style=flat&logo=github&label=Visitors&color=066da5" />
+    <br />
+    <a target="_blank" href="https://ko-fi.com/akashrajpurohit"><img alt="Support on Ko-fi" src="https://img.shields.io/badge/Ko--fi-F16061?style=flat&logo=ko-fi&logoColor=white" /></a>
+    <a target="_blank" href="https://akashrajpurohit.com/sponsors/?ref=git-sync"><img alt="Sponsor AkashRajpurohit" src="https://img.shields.io/badge/Sponsor-AkashRajpurohit-F16061?style=flat&logoColor=white" /></a>
     <br />
     <br />
     <p align="center">
